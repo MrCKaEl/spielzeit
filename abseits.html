@@ -47,6 +47,8 @@ button:focus-visible,label:focus-within{outline:3px solid var(--foul);outline-of
 .stats dt{color:var(--line)}
 .stats dd{margin:0;font-weight:800}
 .new{color:var(--foul);font-family:var(--display);font-size:14px}
+.modes{display:flex;gap:6px}.mode{font:600 15px var(--body);background:transparent;color:var(--white);border:2px solid var(--line);border-radius:4px;padding:8px 14px;min-height:44px;cursor:pointer}.mode.on{background:var(--white);color:var(--pitch);border-color:var(--white)}
+.duelinfo,.duelres{margin:0;max-width:34em;text-align:center;font-size:14px;color:var(--mint)}.duelres b{color:var(--white)}
 .help{font-size:12px;color:var(--line);text-align:center}
 .help kbd{font-family:var(--body);font-weight:600;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--white)}
 .pad{display:flex;justify-content:space-between;align-items:center;width:min(100%,560px);gap:12px}
@@ -75,9 +77,11 @@ button:focus-visible,label:focus-within{outline:3px solid var(--foul);outline-of
       <a href="index.html" style="position:absolute;top:10px;left:12px;color:#fff;font:600 16px var(--body);text-decoration:none;min-height:44px;line-height:44px">‹ Alle Spiele</a>
       <h1>Abseits<span>falle</span></h1>
       <p class="lead">Vom Anstoßpunkt ins Tor. Die Hindernisse spielen nicht fair: Sobald du springst, wachsen Mauern, rutschen Plattformen weg und Hütchen schießen aus dem Rasen.</p>
+      <div class="modes" id="modes"><button class="mode on" data-m="0">Allein</button><button class="mode" data-m="1">Duell zu zweit</button></div>
+      <p class="duelinfo" id="duelInfo" hidden>Spieler 1 und 2 laufen abwechselnd dasselbe Level. Jeder rennt gegen den Geist der Bestzeit des anderen. Schneller ist, wer die bessere Bestzeit hat.</p>
       <div class="levels" id="levels"></div>
       <div class="opts">
-        <label><input type="checkbox" id="optGhost" checked> Gegen eigene Bestzeit laufen</label>
+        <label id="ghostLbl"><input type="checkbox" id="optGhost" checked> Gegen eigene Bestzeit laufen</label>
         <label><input type="checkbox" id="optSound"> Ton</label>
       </div>
       <p class="help">Laufen <kbd>←</kbd><kbd>→</kbd> oder <kbd>A</kbd><kbd>D</kbd> · Springen <kbd>Leertaste</kbd> oder <kbd>↑</kbd>, länger halten springt höher · <kbd>P</kbd> Pause · <kbd>R</kbd> Neustart</p>
@@ -95,12 +99,14 @@ button:focus-visible,label:focus-within{outline:3px solid var(--foul);outline-of
     <div class="overlay" id="winScreen" hidden>
       <h2>Tor!</h2>
       <div class="new" id="newBest" hidden>Neue Bestzeit</div>
+      <p class="duelres" id="duelRes" hidden></p>
       <dl class="stats">
         <dt>Zeit</dt><dd id="wTime">0:00,00</dd>
         <dt>Bestzeit</dt><dd id="wBest">0:00,00</dd>
         <dt>Fouls</dt><dd id="wFouls">0</dd>
       </dl>
       <div class="row">
+        <button class="btn" id="swapBtn" hidden>Spieler 2 ist dran</button>
         <button class="btn" id="nextBtn">Nächstes Level</button>
         <button class="btn alt" id="againBtn">Nochmal</button>
         <button class="btn alt" id="menuBtn2">Menü</button>
@@ -214,10 +220,14 @@ function spawn(){
 }
 function startLevel(i){
   game={state:'play',lvl:i,time:0,fouls:0,cpX:30,dead:0,frame:0,rec:[],goalX:0};
-  const b=best(i);ghost=opt.ghost&&b?b.ghost:null;
+  if(duel.on){const ob=duel.best[1-duel.turn][i];ghost=ob?ob.ghost:null;}
+  else{const b=best(i);ghost=opt.ghost&&b?b.ghost:null;}
   parts=[];spawn();show(null);
 }
 let ghost=null;
+// Duell: Bestzeiten nur für diese Sitzung, keine Namen
+const duel={on:false,turn:0,best:[{},{}]};
+const PN=i=>`Spieler ${i+1}`;
 
 /* ---------- Physik ---------- */
 const SOLID={block:1,drop:1,rise:1,shift:1,mover:1,lower:1,ball:1};
@@ -338,6 +348,8 @@ function update(){
 function win(){
   game.state='win';sfx.goal();
   for(let i=0;i<4;i++)burst(game.goalX+22,GROUND-40,[C.grassA,C.white,C.hazard,C.line][i],12);
+  if(duel.on)return duelWin();
+  $('swapBtn').hidden=true;$('duelRes').hidden=true;$('againBtn').textContent='Nochmal';
   const b=best(game.lvl),isNew=!b||game.time<b.t;
   if(isNew)store.set('abseits-best-'+game.lvl,{t:game.time,ghost:game.rec});
   $('wTime').textContent=fmt(game.time);
@@ -349,6 +361,21 @@ function win(){
 }
 
 /* ---------- Zeichnen ---------- */
+function duelWin(){
+  const me=duel.turn,L=game.lvl,mine=duel.best[me][L],isNew=!mine||game.time<mine.t;
+  if(isNew)duel.best[me][L]={t:game.time,ghost:game.rec};
+  const a=duel.best[0][L],b=duel.best[1][L];
+  $('wTime').textContent=fmt(game.time);$('wBest').textContent=fmt(duel.best[me][L].t);$('wFouls').textContent=game.fouls;
+  $('newBest').hidden=!isNew||!mine;
+  let txt=`${PN(me)} hat ${fmt(game.time)} gebraucht.`;
+  if(a&&b){const d=Math.abs(a.t-b.t);txt+=a.t===b.t?' Gleichstand bei den Bestzeiten!':` Vorn liegt <b>${PN(a.t<b.t?0:1)}</b> mit ${d.toFixed(2).replace('.',',')} s Vorsprung.`;}
+  else txt+=` Jetzt muss ${PN(1-me)} diese Zeit schlagen.`;
+  $('duelRes').innerHTML=txt;$('duelRes').hidden=false;
+  $('swapBtn').textContent=`${PN(1-me)} ist dran`;$('swapBtn').hidden=false;
+  $('againBtn').textContent=`Nochmal ${PN(me)}`;$('nextBtn').hidden=true;
+  setTimeout(()=>{if(game.state==='win')show('winScreen')},900);
+}
+
 function draw(){
   ctx.setTransform(SC,0,0,SC,0,0);
   const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,C.sky1);sky.addColorStop(1,C.sky2);
@@ -485,8 +512,10 @@ function drawHUD(){
   ctx.fillText(`${game.lvl+1} · ${LV[game.lvl].name.toUpperCase()}`,12,19);
   ctx.font='600 11px Rubik,sans-serif';ctx.fillText(fmt(game.time),130,19);
   ctx.fillStyle=game.fouls?C.hazard:C.line;ctx.fillText(`Fouls ${game.fouls}`,196,19);
+  if(duel.on){ctx.fillStyle=duel.turn?'#2b74b0':'#1D9053';ctx.fillRect(6,28,70,14);ctx.fillStyle='#fff';ctx.font='800 8px Rubik,sans-serif';ctx.fillText(PN(duel.turn).toUpperCase(),12,38);
+    const ob=duel.best[1-duel.turn][game.lvl];ctx.fillStyle='rgba(11,61,36,.6)';ctx.fillRect(80,28,170,14);ctx.fillStyle='#E6F3EB';ctx.font='600 8px Rubik,sans-serif';ctx.fillText(ob?`Geist: ${PN(1-duel.turn)} ${fmt(ob.t)}`:`Noch keine Zeit von ${PN(1-duel.turn)}`,86,38);}
   const b=best(game.lvl);
-  if(b&&ghost){ctx.fillStyle='rgba(11,61,36,.6)';ctx.fillRect(6,28,130,14);ctx.fillStyle=C.mint||'#E6F3EB';ctx.font='600 8px Rubik,sans-serif';ctx.fillStyle='#E6F3EB';ctx.fillText(`Geist: Bestzeit ${fmt(b.t)}`,12,38)}
+  if(!duel.on&&b&&ghost){ctx.fillStyle='rgba(11,61,36,.6)';ctx.fillRect(6,28,130,14);ctx.fillStyle=C.mint||'#E6F3EB';ctx.font='600 8px Rubik,sans-serif';ctx.fillStyle='#E6F3EB';ctx.fillText(`Geist: Bestzeit ${fmt(b.t)}`,12,38)}
   if(game.dead){ctx.fillStyle=C.hazard;ctx.textAlign='center';ctx.font='24px Bungee,Impact,sans-serif';ctx.fillText('FOUL!',W/2,H/2-20)}
 }
 
@@ -507,14 +536,19 @@ function show(id){
 }
 function renderMenu(){
   $('levels').innerHTML=LV.map((l,i)=>{const b=best(i);
-    return `<button class="lvl" data-i="${i}"><b>${i+1} · ${l.name}</b><small>${b?'Bestzeit '+fmt(b.t):'Noch kein Tor'}</small></button>`}).join('');
+    const sub=duel.on?[0,1].map(p=>{const x=duel.best[p][i];return `S${p+1} ${x?fmt(x.t):'–'}`}).join(' · '):(b?'Bestzeit '+fmt(b.t):'Noch kein Tor');
+    return `<button class="lvl" data-i="${i}"><b>${i+1} · ${l.name}</b><small>${sub}</small></button>`}).join('');
+  document.querySelectorAll('.mode').forEach(m=>m.classList.toggle('on',+m.dataset.m===(duel.on?1:0)));
+  $('duelInfo').hidden=!duel.on;$('ghostLbl').hidden=duel.on;
   $('optGhost').checked=opt.ghost;$('optSound').checked=opt.sound;
 }
 function toMenu(){game.state='menu';renderMenu();show('menu')}
 function pause(){if(game.state!=='play')return;game.state='pause';show('pauseScreen')}
 function resume(){if(game.state!=='pause')return;game.state='play';show(null)}
 
-$('levels').addEventListener('click',e=>{const b=e.target.closest('.lvl');if(b)startLevel(+b.dataset.i)});
+$('levels').addEventListener('click',e=>{const b=e.target.closest('.lvl');if(b){if(duel.on)duel.turn=0;startLevel(+b.dataset.i)}});
+$('modes').addEventListener('click',e=>{const m=e.target.closest('.mode');if(!m)return;duel.on=m.dataset.m==='1';renderMenu();});
+$('swapBtn').addEventListener('click',()=>{duel.turn=1-duel.turn;startLevel(game.lvl)});
 $('optGhost').addEventListener('change',e=>{opt.ghost=e.target.checked;store.set('abseits-opt',opt)});
 $('optSound').addEventListener('change',e=>{opt.sound=e.target.checked;store.set('abseits-opt',opt)});
 $('pauseBtn').addEventListener('click',pause);
