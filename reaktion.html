@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reaktionsduell</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<link rel="stylesheet" href="spiel.css">
+<style>
+/* Reaktionsduell: das iPad liegt quer zwischen zwei Spielern, jede Hälfte ist ein großer Buzzer */
+.arena{flex:1;display:grid;grid-template-rows:1fr auto 1fr;padding:0 max(0px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(0px,env(safe-area-inset-left,0px))}
+.half{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#0f4630;cursor:pointer;touch-action:none;text-align:center;padding:16px;transition:background .08s}
+.half.top{transform:rotate(180deg)}
+.half b{font-size:clamp(34px,8vw,84px);font-weight:800;line-height:1}
+.half span{font-size:clamp(17px,2.6vw,24px);color:var(--muted)}
+.half small{font-size:15px;color:var(--muted)}
+.arena.go .half{background:var(--lime);color:#0b3b26}
+.arena.go .half span{color:#0b3b26}
+.half.won{background:var(--green)!important;color:#fff!important}
+.half.fault{background:#7a2e16!important;color:#fff!important}
+.mid{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px;background:var(--deeper)}
+.dots{display:flex;gap:5px}.dots i{width:14px;height:14px;border-radius:50%;background:#1e5a3d;display:block}.dots i.on{background:var(--c)}
+#start{font-size:20px;font-weight:700;background:var(--green);padding:12px 26px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Reaktionsduell</h1><div class="btns"><button id="rules">Regeln</button><button id="reset">Neu</button></div></div>
+<div class="arena" id="ar">
+  <div class="half top" data-p="1"><b id="b1">Grün</b><span id="t1">Zum Start unten auf „Los“ tippen</span><small id="sc1"></small></div>
+  <div class="mid"><div class="dots" id="d1" style="--c:#c6f06b"></div><button id="start">Los</button><div class="dots" id="d0" style="--c:#fff"></div></div>
+  <div class="half" data-p="0"><b id="b0">Weiß</b><span id="t0">Zum Start auf „Los“ tippen</span><small id="sc0"></small></div>
+</div>
+<div class="over" id="help" hidden><div><h2>So geht's</h2><ul>
+  <li>Legt das iPad zwischen euch, jeder hat eine Hälfte vor sich.</li>
+  <li>Nach „Los“ wartet ihr. Sobald eure Hälfte hellgrün wird, tippt so schnell ihr könnt.</li>
+  <li>Wer zuerst tippt, bekommt den Punkt. Wer zu früh tippt, schenkt dem anderen den Punkt.</li>
+  <li>Wer zuerst 5 Punkte hat, gewinnt.</li>
+</ul><button id="close">Los geht's</button></div></div>
+<div class="over" id="over" hidden><div><h2 id="ovT"></h2><p id="ovP"></p><button id="again">Noch ein Duell</button></div></div>
+<script src="spiel.js"></script>
+<script>
+{
+  const WIN=5,NAME=['Weiß','Grün'],ar=document.getElementById('ar'),startBtn=document.getElementById('start');
+  let sc=[0,0],state='idle',tm=0,t0=0,best=[null,null];
+  const $=id=>document.getElementById(id);
+  function show(){
+    for(let p=0;p<2;p++){$('d'+p).innerHTML=Array.from({length:WIN},(_,k)=>`<i class="${k<sc[p]?'on':''}"></i>`).join('');$('sc'+p).textContent=`${sc[p]} von ${WIN} Punkten${best[p]?` · beste Zeit ${best[p]} ms`:''}`;}
+    startBtn.hidden=state==='arm'||state==='go';
+  }
+  function setText(p,b,t){$('b'+p).textContent=b;$('t'+p).textContent=t;}
+  function arm(){
+    if(state==='arm'||state==='go')return;
+    document.querySelectorAll('.half').forEach(h=>h.classList.remove('won','fault'));
+    state='arm';ar.classList.remove('go');
+    for(let p=0;p<2;p++)setText(p,'Warten …','Erst tippen, wenn es grün wird');
+    tm=setTimeout(()=>{state='go';t0=performance.now();ar.classList.add('go');for(let p=0;p<2;p++)setText(p,'JETZT!','Tippen!');},1500+Math.random()*3500);
+    show();
+  }
+  function point(p,early){
+    sc[p]++;state=sc[p]>=WIN?'done':'idle';ar.classList.remove('go');
+    const h=q=>document.querySelector(`.half[data-p="${q}"]`);
+    if(early){h(1-p).classList.add('fault');setText(1-p,'Zu früh!','Punkt für '+NAME[p]);setText(p,'Punkt!',NAME[1-p]+' war zu früh');}
+    else{const ms=Math.round(performance.now()-t0);if(!best[p]||ms<best[p])best[p]=ms;h(p).classList.add('won');setText(p,'Schneller!',`${ms} Millisekunden`);setText(1-p,'Zu langsam','Nächste Runde mit „Los“');}
+    show();
+    if(state==='done'){$('ovT').textContent=`${NAME[p]} gewinnt!`;$('ovP').textContent=`${sc[0]} zu ${sc[1]}.${best[p]?` Schnellste Reaktion: ${best[p]} ms.`:''}`;setTimeout(()=>$('over').hidden=false,700);}
+  }
+  document.querySelectorAll('.half').forEach(h=>h.addEventListener('pointerdown',e=>{
+    e.preventDefault();const p=+h.dataset.p;
+    if(state==='arm'){clearTimeout(tm);point(1-p,true);}
+    else if(state==='go')point(p,false);
+  }));
+  startBtn.onclick=arm;
+  const reset=()=>{clearTimeout(tm);sc=[0,0];best=[null,null];state='idle';ar.classList.remove('go');$('over').hidden=true;document.querySelectorAll('.half').forEach(h=>h.classList.remove('won','fault'));for(let p=0;p<2;p++)setText(p,NAME[p],'Bereit? Dann auf „Los“ tippen');show();};
+  $('again').onclick=reset;
+  Spiel.reset($('reset'),()=>state!=='done'&&sc[0]+sc[1]>0,reset);
+  Spiel.rules();
+  show();
+}
+</script>
+</body>
+</html>

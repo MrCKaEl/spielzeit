@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Viererreihe</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<link rel="stylesheet" href="spiel.css">
+<style>
+/* Viererreihe: aufrechtes Gitter, Steine fallen von oben. Zwei Spieler sitzen nebeneinander. */
+.board{width:min(100%,calc((100svh - 260px)*7/6),760px);aspect-ratio:7/6.6}
+.board svg{width:100%;height:100%;display:block;touch-action:manipulation}
+.col{cursor:pointer}
+.drop{animation:d .32s cubic-bezier(.5,0,1,1)}
+@keyframes d{from{transform:translateY(var(--from))}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.drop{animation:none}}
+.win{stroke:var(--red);stroke-width:1.6;fill:none}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Viererreihe</h1><div class="btns"><button id="rules">Regeln</button><button id="undo">Zurück</button><button id="reset">Neu</button></div></div>
+<div class="game">
+  <div class="bar"><div class="pill" id="s0"><span>Weiß</span><b id="w0">0</b></div><div class="pill" id="s1"><span>Grün</span><b id="w1">0</b></div></div>
+  <div class="board"><svg id="svg" viewBox="0 0 70 66" role="img" aria-label="Spielgitter 7 mal 6"></svg></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+</div>
+<div class="over" id="help" hidden><div><h2>So geht Viererreihe</h2><ul>
+  <li>Tippt abwechselnd auf eine Spalte. Der Stein fällt bis ganz nach unten.</li>
+  <li>Wer zuerst vier eigene Steine in einer Reihe hat, waagerecht, senkrecht oder schräg, gewinnt.</li>
+  <li>Ist das Gitter voll ohne Viererreihe, endet die Runde unentschieden.</li>
+  <li>Wer verliert, beginnt die nächste Runde.</li>
+</ul><button id="close">Los geht's</button></div></div>
+<div class="over" id="over" hidden><div><h2 id="ovT"></h2><p id="ovP"></p><button id="again">Noch eine Runde</button></div></div>
+<script src="spiel.js"></script>
+<script>
+{
+  const W=7,H=6,NAME=['Weiß','Grün'],FILL=['#ffffff','#c6f06b'],EDGE=['#9fbfad','#5d8a1e'];
+  const svg=document.getElementById('svg');
+  let S,hist=[],anim=-1;
+  const fresh=st=>({b:Array(W*H).fill(-1),turn:st,start:st,win:-1,line:[],score:S?S.score:[0,0]});
+  function four(b,i){
+    const p=b[i],x=i%W,y=(i/W)|0;
+    for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){
+      const line=[i];
+      for(const s of [1,-1]){let nx=x+dx*s,ny=y+dy*s;while(nx>=0&&ny>=0&&nx<W&&ny<H&&b[ny*W+nx]===p){line.push(ny*W+nx);nx+=dx*s;ny+=dy*s}}
+      if(line.length>=4)return line;
+    }
+    return null;
+  }
+  function play(c){
+    if(S.win!==-1)return;
+    let y=H-1;while(y>=0&&S.b[y*W+c]!==-1)y--;
+    if(y<0)return;
+    const s=structuredClone(S),i=y*W+c;
+    s.b[i]=s.turn;
+    const l=four(s.b,i);
+    if(l){s.win=s.turn;s.line=l;s.score[s.turn]++;}
+    else if(s.b.every(v=>v!==-1))s.win=2;
+    else s.turn=1-s.turn;
+    hist.push(S);S=s;anim=i;Spiel.save('vier',{S,hist:hist.slice(-50)});draw();
+  }
+  function draw(){
+    let g=`<rect x="0" y="4" width="70" height="62" rx="4" fill="#1d9053"/>`;
+    for(let i=0;i<W*H;i++){
+      const x=(i%W)*10+5,y=((i/W)|0)*10+10,v=S.b[i];
+      g+=`<circle cx="${x}" cy="${y}" r="4.1" fill="#072a1b"/>`;
+      if(v>=0)g+=`<g class="${i===anim?'drop':''}" style="--from:${-(y+2)}px"><circle cx="${x}" cy="${y}" r="4" fill="${FILL[v]}" stroke="${EDGE[v]}" stroke-width=".5"/><circle cx="${x}" cy="${y}" r="2.8" fill="none" stroke="${EDGE[v]}" stroke-width=".35"/><circle cx="${x-1.3}" cy="${y-1.3}" r="1" fill="#fff" fill-opacity=".55"/></g>`;
+    }
+    S.line.forEach(i=>g+=`<circle class="win pulse" cx="${(i%W)*10+5}" cy="${((i/W)|0)*10+10}" r="4.6"/>`);
+    if(S.win===-1)for(let c=0;c<W;c++){const full=S.b[c]!==-1;g+=`<g class="col" data-c="${c}"><rect x="${c*10}" y="0" width="10" height="66" fill="transparent"/>${full?'':`<path d="M${c*10+3.5} 1.2h3l-1.5 2z" fill="${FILL[S.turn]}" opacity=".8"/>`}</g>`;}
+    svg.innerHTML=g;
+    anim=-1;
+    for(let p=0;p<2;p++){document.getElementById('w'+p).textContent=S.score[p];document.getElementById('s'+p).classList.toggle('cur',S.win===-1&&S.turn===p);}
+    document.getElementById('msg').textContent=S.win===2?'Unentschieden.':S.win>=0?`${NAME[S.win]} gewinnt!`:`${NAME[S.turn]} ist dran. Spalte antippen.`;
+    document.getElementById('undo').disabled=!hist.length||S.win!==-1;
+    const ov=document.getElementById('over');ov.hidden=S.win===-1;
+    if(S.win!==-1){document.getElementById('ovT').textContent=S.win===2?'Unentschieden':`${NAME[S.win]} gewinnt!`;document.getElementById('ovP').textContent=`Stand: Weiß ${S.score[0]}, Grün ${S.score[1]}.`;}
+  }
+  svg.addEventListener('click',e=>{const t=e.target.closest('[data-c]');if(t)play(+t.dataset.c);});
+  document.getElementById('undo').onclick=()=>{if(hist.length){S=hist.pop();Spiel.save('vier',{S,hist});draw();}};
+  const next=()=>{const st=S.win===0||S.win===1?1-S.win:1-S.start;hist=[];S=fresh(st);Spiel.save('vier',{S,hist});draw();};
+  document.getElementById('again').onclick=next;
+  Spiel.reset(document.getElementById('reset'),()=>S.win===-1&&hist.length>0,()=>{hist=[];S=fresh(1-S.start);Spiel.save('vier',{S,hist});draw();});
+  Spiel.rules();
+  const d=Spiel.load('vier');if(d&&d.S&&d.S.b){S=d.S;hist=d.hist||[];}
+  if(!S)S=fresh(0);
+  draw();
+}
+</script>
+</body>
+</html>

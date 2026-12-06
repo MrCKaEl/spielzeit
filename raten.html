@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Begriffe raten</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<link rel="stylesheet" href="spiel.css">
+<style>
+/* Begriffe raten: statt Galgen eine Topfpflanze, die bei jedem Fehler ein Blatt verliert */
+.wrap{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:24px;align-items:center;width:min(100%,980px)}
+.plant svg{width:100%;height:auto;display:block}
+.leaf{transition:transform .6s ease-in,opacity .6s}
+.leaf.gone{transform:translateY(60px) rotate(40deg);opacity:0}
+@media(prefers-reduced-motion:reduce){.leaf{transition:none}}
+.word{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:18px}
+.word span{width:clamp(26px,4.4vw,46px);height:clamp(36px,5.6vw,58px);border-bottom:4px solid #fff;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,3.4vw,36px);font-weight:800}
+.word span.gap{border:0;width:16px}
+.word span.miss{color:var(--red)}
+.keys{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.keys button{padding:0;font-size:20px;font-weight:700;min-height:48px}
+.keys button.hit{background:var(--green)}
+.keys button.no{background:transparent;color:#6f8f7d;box-shadow:inset 0 0 0 1px #2a5a41}
+.opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+textarea{width:100%;min-height:180px;font:16px Rubik,system-ui,sans-serif;border-radius:10px;border:0;padding:10px;color:#0b3b26}
+@media(max-width:700px){.wrap{grid-template-columns:minmax(0,1fr)}.plant{width:140px;margin:0 auto}.keys{grid-template-columns:repeat(8,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Begriffe raten</h1><div class="btns"><button id="rules">Regeln</button><button id="edit">Eigene Liste</button><button id="reset">Neu</button></div></div>
+<div class="game">
+  <div class="opts" id="subj"></div>
+  <div class="bar"><div class="pill" id="s0"><span>Team A</span><b id="w0">0</b></div><div class="pill" id="s1"><span>Team B</span><b id="w1">0</b></div></div>
+  <div class="wrap">
+    <div class="plant"><svg id="plant" viewBox="0 0 120 160" aria-hidden="true"></svg></div>
+    <div><div class="word" id="word" aria-live="polite"></div><div class="keys" id="keys"></div></div>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+<div class="over" id="help" hidden><div><h2>So geht's</h2><ul>
+  <li>Fach wählen. Team A rät den ersten Begriff, Team B den nächsten, immer im Wechsel.</li>
+  <li>Buchstaben antippen. Jeder falsche Buchstabe kostet die Pflanze ein Blatt.</li>
+  <li>Begriff gelöst, bevor alle 8 Blätter fallen: ein Punkt fürs Team.</li>
+  <li>Unter „Eigene Liste“ könnt ihr eigene Begriffe eintragen, einen pro Zeile. Bitte keine Namen von Personen.</li>
+</ul><button id="close">Los geht's</button></div></div>
+<div class="over" id="over" hidden><div><h2 id="ovT"></h2><p id="ovP"></p><button id="again">Nächster Begriff</button></div></div>
+<div class="over" id="editor" hidden><div><h2>Eigene Liste</h2><p>Ein Begriff pro Zeile, mindestens drei. Bleibt nur auf diesem Gerät gespeichert.</p><textarea id="ta" spellcheck="false"></textarea><p></p><button id="saveList">Speichern und spielen</button> <button id="cancel">Abbrechen</button></div></div>
+<script src="spiel.js"></script>
+<script>
+{
+  const LISTS={
+    'Biologie':['Fotosynthese','Mitochondrium','Chlorophyll','Zellkern','Enzym','Hormon','Insulin','Ökosystem','Nahrungskette','Evolution','Mutation','Chromosom','Bakterium','Blutkreislauf','Nervenzelle','Lunge','Bestäubung','Keimung','Wirbeltier','Amphibie'],
+    'Sport':['Aufwärmen','Ausdauer','Koordination','Schnelligkeit','Abseits','Elfmeter','Handball','Volleyball','Basketball','Leichtathletik','Weitsprung','Staffellauf','Turnen','Purzelbaum','Bodenturnen','Schwebebalken','Fairplay','Schiedsrichter','Dehnung','Hürdenlauf'],
+    'Erdkunde':['Kontinent','Äquator','Vulkan','Erdbeben','Gletscher','Klimazone','Regenwald','Wüste','Nordsee','Hauptstadt','Breitengrad','Längengrad','Kompass','Maßstab','Gebirge','Delta','Tsunami','Niedersachsen','Atlas','Monsun'],
+    'Geschichte':['Mittelalter','Ritterburg','Pyramide','Pharao','Revolution','Reformation','Demokratie','Kaiserreich','Weimarer Republik','Mauerfall','Wiedervereinigung','Römer','Steinzeit','Hanse','Aufklärung','Industrialisierung','Grundgesetz','Ständegesellschaft','Kolonialismus','Völkerwanderung'],
+    'Deutsch':['Adjektiv','Substantiv','Verb','Präposition','Konjunktion','Gedicht','Strophe','Reim','Metapher','Ballade','Fabel','Märchen','Erzählperspektive','Inhaltsangabe','Erörterung','Komma','Satzglied','Subjekt','Prädikat','Kurzgeschichte'],
+    'Englisch':['Breakfast','Weather','Holiday','Neighbour','Library','Homework','Friendship','Beautiful','Question','Different','Tomorrow','Elephant','Kitchen','Thursday','Football','Grandmother','Adventure','Knowledge','Island','Favourite'],
+    'Mathematik':['Dreieck','Rechteck','Parallelogramm','Durchmesser','Radius','Umfang','Flächeninhalt','Volumen','Bruch','Nenner','Zähler','Prozent','Gleichung','Variable','Koordinatensystem','Primzahl','Quadratzahl','Winkel','Hypotenuse','Wahrscheinlichkeit'],
+    'Chemie und Physik':['Atom','Molekül','Element','Periodensystem','Säure','Lauge','Oxidation','Kohlenstoffdioxid','Sauerstoff','Wasserstoff','Energie','Magnet','Schwerkraft','Geschwindigkeit','Stromkreis','Spannung','Widerstand','Thermometer','Aggregatzustand','Reibung']
+  };
+  const MAX=8,ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß'.split('');
+  const own=Spiel.load('raten-liste');if(own&&own.length>=3)LISTS['Eigene Liste']=own;
+  let S;
+  const up=c=>c==='ß'?'ß':c.toUpperCase();
+  const isL=c=>/[A-Za-zÄÖÜäöüß]/.test(c);
+  function pick(subj,team,score,used){
+    const L=LISTS[subj],free=L.filter(w=>!used.includes(w)),pool=free.length?free:L;
+    const w=pool[Math.floor(Math.random()*pool.length)];
+    return {subj,team,score,used:free.length?[...used,w]:[w],word:w,guess:[],wrong:0,end:0};
+  }
+  const solved=s=>[...s.word].every(c=>!isL(c)||s.guess.includes(up(c)));
+  function press(k){
+    if(S.end||S.guess.includes(k))return;
+    S.guess.push(k);
+    if(![...S.word].some(c=>up(c)===k))S.wrong++;
+    if(solved(S)){S.end=1;S.score[S.team]++;}
+    else if(S.wrong>=MAX)S.end=2;
+    Spiel.save('raten',S);draw();
+  }
+  const LEAVES=[[60,118,-1],[60,104,1],[60,90,-1],[60,76,1],[60,62,-1],[60,48,1],[60,36,-1],[60,26,1]];
+  function plant(){
+    let g=`<path d="M60 128 C58 100 62 70 60 22" stroke="#7fd3a4" stroke-width="3" fill="none"/>`;
+    LEAVES.forEach(([x,y,s],i)=>{const gone=i>=MAX-S.wrong;g+=`<g class="leaf${gone?' gone':''}"><path d="M${x} ${y} q${s*14} -14 ${s*30} -6 q${-s*14} 14 ${-s*30} 6z" fill="${i%2?'#c6f06b':'#3fbf7f'}" stroke="#0b3b26" stroke-width=".8"/></g>`});
+    g+=S.end===1?`<circle cx="60" cy="18" r="9" fill="#fff"/><circle cx="60" cy="18" r="4" fill="#ffd43b"/>`:'';
+    g+=`<path d="M34 128h52l-6 28H40z" fill="#b8621a"/><rect x="30" y="124" width="60" height="9" rx="2" fill="#d9773a"/>`;
+    document.getElementById('plant').innerHTML=g;
+  }
+  function draw(){
+    plant();
+    document.getElementById('word').innerHTML=[...S.word].map(c=>{if(c===' ')return '<span class="gap"></span>';if(!isL(c))return `<span>${c}</span>`;const u=up(c),show=S.guess.includes(u);return `<span class="${!show&&S.end===2?'miss':''}">${show||S.end===2?u:''}</span>`}).join('');
+    document.getElementById('keys').innerHTML=ABC.map(k=>{const used=S.guess.includes(k),hit=used&&[...S.word].some(c=>up(c)===k);return `<button data-k="${k}" class="${used?(hit?'hit':'no'):''}" ${used||S.end?'disabled':''}>${k}</button>`}).join('');
+    document.getElementById('subj').innerHTML=Object.keys(LISTS).map(n=>`<button data-s="${n}" class="${n===S.subj?'on':''}">${n}</button>`).join('');
+    for(let t=0;t<2;t++){document.getElementById('w'+t).textContent=S.score[t];document.getElementById('s'+t).classList.toggle('cur',S.team===t);}
+    document.getElementById('msg').textContent=S.end?'':`Team ${'AB'[S.team]} rät · noch ${MAX-S.wrong} ${MAX-S.wrong===1?'Blatt':'Blätter'}`;
+    const ov=document.getElementById('over');ov.hidden=!S.end;
+    if(S.end){document.getElementById('ovT').textContent=S.end===1?`Gelöst! Punkt für Team ${'AB'[S.team]}`:'Alle Blätter gefallen';document.getElementById('ovP').textContent=`Der Begriff war: ${S.word}. Jetzt rät Team ${'AB'[1-S.team]}.`;}
+  }
+  document.getElementById('keys').addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(t)press(t.dataset.k);});
+  addEventListener('keydown',e=>{if(!document.getElementById('editor').hidden)return;const k=e.key.length===1?up(e.key):'';if(ABC.includes(k))press(k);});
+  const next=()=>{S=pick(S.subj,1-S.team,S.score,S.used);Spiel.save('raten',S);draw();};
+  document.getElementById('again').onclick=next;
+  document.getElementById('subj').addEventListener('click',e=>{const t=e.target.closest('[data-s]');if(t){S=pick(t.dataset.s,S.team,S.score,[]);Spiel.save('raten',S);draw();}});
+  Spiel.reset(document.getElementById('reset'),()=>S.score[0]+S.score[1]>0,()=>{S=pick(S.subj,0,[0,0],[]);Spiel.save('raten',S);draw();});
+  const ed=document.getElementById('editor'),ta=document.getElementById('ta');
+  document.getElementById('edit').onclick=()=>{ta.value=(LISTS['Eigene Liste']||[]).join('\n');ed.hidden=false;ta.focus();};
+  document.getElementById('cancel').onclick=()=>ed.hidden=true;
+  document.getElementById('saveList').onclick=()=>{
+    const L=ta.value.split('\n').map(s=>s.trim().replace(/\s+/g,' ')).filter(s=>s&&s.length<=30&&/[A-Za-zÄÖÜäöüß]/.test(s)).map(s=>s.replace(/[<>&"']/g,''));
+    if(L.length<3){ta.style.outline='3px solid #ff7a59';return;}
+    ta.style.outline='';LISTS['Eigene Liste']=L;Spiel.save('raten-liste',L);ed.hidden=true;S=pick('Eigene Liste',S.team,S.score,[]);Spiel.save('raten',S);draw();
+  };
+  Spiel.rules();
+  const d=Spiel.load('raten');if(d&&d.word&&LISTS[d.subj])S=d;
+  if(!S)S=pick('Biologie',0,[0,0],[]);
+  draw();
+}
+</script>
+</body>
+</html>

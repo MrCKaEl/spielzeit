@@ -16,11 +16,12 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{background:var(--deeper);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+body{background:var(--deeper);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:var(--green)}
 .top a{color:#fff;text-decoration:none;font-weight:500;font-size:16px;padding:8px 0}
 .top h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
 button{font:500 16px Rubik,system-ui,sans-serif;color:#fff;background:var(--deep);border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+.btns{display:flex;gap:8px}
 button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 .game{flex:1;display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:28px;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .board{--s:min(calc(100svh - 150px),56vw,620px);width:var(--s);height:var(--s);display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:8px;background:var(--deep);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -61,10 +62,11 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
  .slot{flex:1;height:110px}.pc i{width:16px;height:16px}
  .hint{display:none}
 }
+@media(max-width:600px){.top h1{font-size:19px}.top a{font-size:15px;white-space:nowrap}.top button{padding:10px 9px}}
 </style>
 </head>
 <body>
-<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Blockpuzzle</h1><button id="reset">Neu</button></div>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Blockpuzzle</h1><div class="btns"><button id="rules">Regeln</button><button id="reset">Neu</button></div></div>
 <div class="game">
   <div class="board" id="board" aria-label="Spielfeld 8 mal 8"></div>
   <div class="side">
@@ -73,8 +75,10 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
     <p class="hint">Teil ins Raster ziehen. Volle Reihen und Spalten verschwinden. Das Spiel endet, wenn kein Teil mehr passt.</p>
   </div>
 </div>
+<div class="over" id="help" hidden><div><h2>So geht Blockpuzzle</h2><ul style="text-align:left;margin:0 0 18px;padding-left:1.2em"><li>Zieht ein Teil aus der Schale ins Raster. Oder: Teil antippen, dann das Feld antippen, auf dem seine obere linke Ecke liegen soll.</li><li>Volle Reihen und Spalten verschwinden und bringen Punkte. Mehrere auf einmal und mehrmals hintereinander bringen Extrapunkte.</li><li>Sind alle drei Teile gelegt, kommen drei neue. Passt keines mehr, ist das Spiel vorbei.</li></ul><button id="close">Los geht's</button></div></div>
 <div class="over" id="over" hidden><div><h2>Kein Platz mehr</h2><p id="ovP"></p><button id="again">Neue Runde</button></div></div>
 
+<script>if(!window.structuredClone)window.structuredClone=o=>JSON.parse(JSON.stringify(o));</script>
 <script>
 {
   const COL=['#c6f06b','#ffffff','#7fd3a4','#3fbf7f','#e8f7c9','#a6e35a'];
@@ -185,6 +189,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
   const rb=document.getElementById('reset');
   rb.onclick=()=>{if(S.over||S.pts===0||rb.dataset.sure){delete rb.dataset.sure;rb.textContent='Neu';newGame();}else{rb.dataset.sure=1;rb.textContent='Sicher?';setTimeout(()=>{delete rb.dataset.sure;rb.textContent='Neu'},2500);}};
   document.getElementById('again').onclick=newGame;
+  const help=document.getElementById('help');document.getElementById('rules').onclick=()=>help.hidden=false;document.getElementById('close').onclick=()=>help.hidden=true;
   function save(){try{localStorage.setItem('block',JSON.stringify(S))}catch(e){}}
   try{const d=JSON.parse(localStorage.getItem('block')||'null');if(d&&d.g&&d.tray)S=d;}catch(e){}
   if(!S)S=fresh();

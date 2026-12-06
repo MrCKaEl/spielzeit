@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sudoku</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<link rel="stylesheet" href="spiel.css">
+<style>
+/* Sudoku: Zahlenrätsel auf weißem Block, Ziffernfeld daneben */
+.wrap{display:grid;grid-template-columns:auto 220px;gap:24px;align-items:center}
+.sg{--s:min(calc(100svh - 170px),62vw,620px);width:var(--s);height:var(--s);display:grid;grid-template-columns:repeat(9,1fr);background:#0b3b26;border:3px solid #0b3b26;border-radius:10px;overflow:hidden;gap:1px}
+.c{background:#fff;color:#0b3b26;display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)/16);font-weight:500;cursor:pointer;position:relative;border:0;padding:0;min-height:0;border-radius:0}
+.c.g{font-weight:800;background:#eef6f0}
+.c.peer{background:#e2f2e7}.c.g.peer{background:#d7ecdd}
+.c.same{background:#d6f2a0}
+.c.sel{background:#c6f06b}
+.c.bad{color:#d9480f}
+.c .n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:calc(var(--s)/42);color:#4a6457;line-height:1;font-weight:500}
+.c .n i{font-style:normal;display:flex;align-items:center;justify-content:center}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pad button{font-size:26px;font-weight:700;min-height:60px}
+.pad .w{grid-column:span 3;font-size:17px;min-height:48px}
+.lvl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);justify-items:center}.sg{--s:min(calc(100vw - 32px),calc(100svh - 360px));min-width:280px;min-height:280px}.pad{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,560px)}.pad button{min-height:48px;font-size:22px}.pad .w{grid-column:span 2;font-size:15px}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Sudoku</h1><div class="btns"><button id="rules">Regeln</button><button id="reset">Neu</button></div></div>
+<div class="game">
+  <div class="lvl"><button data-l="0">Leicht</button><button data-l="1">Mittel</button><button data-l="2">Schwer</button></div>
+  <div class="wrap">
+    <div class="sg" id="sg"></div>
+    <div><div class="pad" id="pad"></div><div class="msg" id="msg" style="margin-top:12px"></div></div>
+  </div>
+</div>
+<div class="over" id="help" hidden><div><h2>So geht Sudoku</h2><ul>
+  <li>In jede Zeile, jede Spalte und jedes 3×3-Kästchen gehören die Zahlen 1 bis 9, jede genau einmal.</li>
+  <li>Feld antippen, dann Zahl antippen. Mit „Notiz“ schreibt ihr kleine Merkzahlen.</li>
+  <li>Doppelte Zahlen werden orange. „Tipp“ trägt eine richtige Zahl ein.</li>
+</ul><button id="close">Los geht's</button></div></div>
+<div class="over" id="over" hidden><div><h2>Gelöst!</h2><p id="ovP"></p><button id="again">Neues Rätsel</button></div></div>
+<script src="spiel.js"></script>
+<script>
+{
+  const sg=document.getElementById('sg'),pad=document.getElementById('pad');
+  const LV=['Leicht','Mittel','Schwer'],GIVEN=[40,32,26];
+  const row=i=>(i/9)|0,col=i=>i%9,box=i=>((row(i)/3)|0)*3+((col(i)/3)|0);
+  const peers=i=>{const r=[];for(let j=0;j<81;j++)if(j!==i&&(row(j)===row(i)||col(j)===col(i)||box(j)===box(i)))r.push(j);return r};
+  const PEERS=[...Array(81).keys()].map(peers);
+  const ok=(g,i,v)=>PEERS[i].every(j=>g[j]!==v);
+  const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  function fill(g){const i=g.indexOf(0);if(i<0)return true;for(const v of shuf([1,2,3,4,5,6,7,8,9]))if(ok(g,i,v)){g[i]=v;if(fill(g))return true;}g[i]=0;return false;}
+  function count(g,lim){let best=-1,bc=10;for(let i=0;i<81;i++)if(!g[i]){let c=0;for(let v=1;v<=9;v++)if(ok(g,i,v))c++;if(c<bc){bc=c;best=i;if(!c)return 0;}}
+    if(best<0)return 1;let n=0;for(let v=1;v<=9&&n<lim;v++)if(ok(g,best,v)){g[best]=v;n+=count(g,lim-n);}g[best]=0;return n;}
+  function make(l){
+    const sol=Array(81).fill(0);fill(sol);
+    const g=sol.slice();let left=81;
+    for(const i of shuf([...Array(81).keys()])){if(left<=GIVEN[l])break;const v=g[i];g[i]=0;if(count(g.slice(),2)!==1)g[i]=v;else left--;}
+    return {l,sol,giv:g.map(v=>v>0),v:g.slice(),notes:Array(81).fill(0),sel:-1,note:false,hints:0,done:false};
+  }
+  let S;
+  const bad=i=>S.v[i]&&PEERS[i].some(j=>S.v[j]===S.v[i]);
+  function put(n){
+    const i=S.sel;if(i<0||S.giv[i]||S.done)return;
+    if(n===0){S.v[i]=0;S.notes[i]=0;}
+    else if(S.note&&!S.v[i])S.notes[i]^=1<<n;
+    else{S.v[i]=S.v[i]===n?0:n;if(S.v[i])PEERS[i].forEach(j=>S.notes[j]&=~(1<<n));}
+    check();
+  }
+  function check(){if(S.v.every((v,i)=>v===S.sol[i]))S.done=true;Spiel.save('sudoku',S);draw();}
+  function draw(){
+    const sel=S.sel,sv=sel>=0?S.v[sel]:0,pr=sel>=0?PEERS[sel]:[];
+    sg.innerHTML=S.v.map((v,i)=>{
+      const sh=[col(i)===2||col(i)===5?'inset -3px 0 0 #0b3b26':'',row(i)===2||row(i)===5?'inset 0 -3px 0 #0b3b26':''].filter(Boolean).join(',');
+      const cls=['c',S.giv[i]?'g':'',i===sel?'sel':sv&&v===sv?'same':pr.includes(i)?'peer':'',bad(i)?'bad':''].join(' ');
+      const notes=!v&&S.notes[i]?`<span class="n">${[1,2,3,4,5,6,7,8,9].map(k=>`<i>${S.notes[i]&(1<<k)?k:''}</i>`).join('')}</span>`:'';
+      return `<button class="${cls}" style="${sh?`box-shadow:${sh}`:''}" data-i="${i}" aria-label="Zeile ${row(i)+1} Spalte ${col(i)+1}">${v||''}${notes}</button>`}).join('');
+    const cnt=k=>S.v.filter(v=>v===k).length;
+    pad.innerHTML=[1,2,3,4,5,6,7,8,9].map(k=>`<button data-n="${k}" ${cnt(k)>=9?'disabled':''}>${k}</button>`).join('')+`<button class="w${S.note?' on':''}" id="nt">Notiz ${S.note?'an':'aus'}</button><button class="w" data-n="0">Löschen</button><button class="w" id="hint">Tipp</button>`;
+    document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',+b.dataset.l===S.l));
+    const empty=S.v.filter(v=>!v).length;
+    document.getElementById('msg').textContent=S.done?'':`${LV[S.l]} · noch ${empty} Felder${S.hints?` · ${S.hints} Tipps`:''}`;
+    document.getElementById('over').hidden=!S.done;
+    if(S.done)document.getElementById('ovP').textContent=`Stufe ${LV[S.l]}${S.hints?`, mit ${S.hints} ${S.hints>1?'Tipps':'Tipp'}`:', ganz ohne Tipp'}.`;
+  }
+  sg.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t){S.sel=+t.dataset.i;draw();}});
+  pad.addEventListener('click',e=>{
+    if(e.target.closest('#nt')){S.note=!S.note;return draw();}
+    if(e.target.closest('#hint')){if(S.done)return;let i=S.sel>=0&&S.v[S.sel]!==S.sol[S.sel]?S.sel:-1;
+      if(i<0){const w=[...Array(81).keys()].filter(k=>S.v[k]!==S.sol[k]);i=w[Math.floor(Math.random()*w.length)];}
+      S.v[i]=S.sol[i];S.giv[i]=true;S.hints++;S.sel=i;return check();}
+    const t=e.target.closest('[data-n]');if(t)put(+t.dataset.n);
+  });
+  addEventListener('keydown',e=>{if(/^[1-9]$/.test(e.key))put(+e.key);else if(e.key==='Backspace'||e.key==='Delete')put(0);});
+  const start=l=>{document.getElementById('msg').textContent='Rätsel wird erstellt …';setTimeout(()=>{S=make(l);Spiel.save('sudoku',S);draw();},20);};
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>start(+b.dataset.l));
+  document.getElementById('again').onclick=()=>start(S.l);
+  Spiel.reset(document.getElementById('reset'),()=>!S.done&&S.v.some((v,i)=>v&&!S.giv[i]),()=>start(S.l));
+  Spiel.rules();
+  const d=Spiel.load('sudoku');if(d&&d.sol)S=d;
+  if(!S)S=make(0);
+  draw();
+}
+</script>
+</body>
+</html>

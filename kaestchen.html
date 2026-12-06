@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Punkte und Kästchen</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<link rel="stylesheet" href="spiel.css">
+<style>
+/* Punkte und Kästchen: Karopapier in Vereinsgrün, Striche ziehen, Kästchen einsacken */
+.board{width:min(100%,calc(100svh - 270px),640px);aspect-ratio:1}
+.board svg{width:100%;height:100%;display:block;touch-action:manipulation}
+.e{cursor:pointer}
+.size{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:15px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Punkte und Kästchen</h1><div class="btns"><button id="rules">Regeln</button><button id="undo">Zurück</button><button id="reset">Neu</button></div></div>
+<div class="game">
+  <div class="bar"><div class="pill" id="s0"><span>Weiß</span><b id="w0">0</b></div><div class="pill" id="s1"><span>Grün</span><b id="w1">0</b></div>
+  <div class="size">Feld <button data-n="3">3×3</button><button data-n="5">5×5</button><button data-n="7">7×7</button></div></div>
+  <div class="board"><svg id="svg" role="img" aria-label="Punktefeld"></svg></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+</div>
+<div class="over" id="help" hidden><div><h2>So geht's</h2><ul>
+  <li>Tippt abwechselnd zwischen zwei benachbarte Punkte. Dort entsteht ein Strich.</li>
+  <li>Wer den vierten Strich um ein Kästchen zieht, bekommt das Kästchen und ist gleich noch einmal dran.</li>
+  <li>Sind alle Striche gezogen, gewinnt, wer mehr Kästchen hat.</li>
+  <li>Tipp: Wer den dritten Strich an ein Kästchen setzt, schenkt es dem Gegner.</li>
+</ul><button id="close">Los geht's</button></div></div>
+<div class="over" id="over" hidden><div><h2 id="ovT"></h2><p id="ovP"></p><button id="again">Noch eine Runde</button></div></div>
+<script src="spiel.js"></script>
+<script>
+{
+  const NAME=['Weiß','Grün'],COL=['#ffffff','#c6f06b'];
+  const svg=document.getElementById('svg');
+  let S,hist=[];
+  // Kanten: zuerst waagerecht (n+1 Reihen × n), dann senkrecht (n Reihen × n+1)
+  const fresh=(n,st)=>({n,e:Array(2*n*(n+1)).fill(-1),box:Array(n*n).fill(-1),turn:st,start:st,done:false});
+  const hIdx=(s,x,y)=>y*s.n+x, vIdx=(s,x,y)=>s.n*(s.n+1)+y*(s.n+1)+x;
+  const sides=(s,b)=>{const x=b%s.n,y=(b/s.n)|0;return [hIdx(s,x,y),hIdx(s,x,y+1),vIdx(s,x,y),vIdx(s,x+1,y)]};
+  function play(i){
+    if(S.done||S.e[i]!==-1)return;
+    const s=structuredClone(S);s.e[i]=s.turn;let got=0;
+    for(let b=0;b<s.n*s.n;b++)if(s.box[b]===-1&&sides(s,b).every(k=>s.e[k]!==-1)){s.box[b]=s.turn;got++;}
+    if(!got)s.turn=1-s.turn;
+    if(s.e.every(v=>v!==-1))s.done=true;
+    hist.push(S);S=s;Spiel.save('kaestchen',{S,hist:hist.slice(-80)});draw();
+  }
+  function draw(){
+    const n=S.n,u=10,pad=4,W=n*u+2*pad;
+    svg.setAttribute('viewBox',`0 0 ${W} ${W}`);
+    const P=v=>pad+v*u;
+    let g=`<rect width="${W}" height="${W}" rx="3" fill="#0b3b26"/>`;
+    for(let b=0;b<n*n;b++)if(S.box[b]>=0){const x=b%n,y=(b/n)|0;g+=`<rect x="${P(x)+.8}" y="${P(y)+.8}" width="${u-1.6}" height="${u-1.6}" rx="1.2" fill="${COL[S.box[b]]}" fill-opacity=".55"/>`;}
+    const edge=(i,x1,y1,x2,y2)=>{const v=S.e[i];
+      if(v>=0)g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${COL[v]}" stroke-width="1.3" stroke-linecap="round"/>`;
+      else{g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d9053" stroke-width=".5" stroke-dasharray="1 1.2"/>`;
+        const cx=(x1+x2)/2,cy=(y1+y2)/2,hor=y1===y2,h=u/2;g+=`<polygon class="e" data-i="${i}" points="${x1},${y1} ${hor?cx:cx-h},${hor?cy-h:cy} ${x2},${y2} ${hor?cx:cx+h},${hor?cy+h:cy}" fill="transparent"/>`;}};
+    for(let y=0;y<=n;y++)for(let x=0;x<n;x++)edge(hIdx(S,x,y),P(x),P(y),P(x+1),P(y));
+    for(let y=0;y<n;y++)for(let x=0;x<=n;x++)edge(vIdx(S,x,y),P(x),P(y),P(x),P(y+1));
+    for(let y=0;y<=n;y++)for(let x=0;x<=n;x++)g+=`<circle cx="${P(x)}" cy="${P(y)}" r="1.1" fill="#fff"/>`;
+    svg.innerHTML=g;
+    const sc=[0,1].map(p=>S.box.filter(v=>v===p).length);
+    for(let p=0;p<2;p++){document.getElementById('w'+p).textContent=sc[p];document.getElementById('s'+p).classList.toggle('cur',!S.done&&S.turn===p);}
+    document.querySelectorAll('[data-n]').forEach(b=>b.classList.toggle('on',+b.dataset.n===n));
+    document.getElementById('msg').textContent=S.done?'Alle Striche gezogen.':`${NAME[S.turn]} ist dran.`;
+    document.getElementById('undo').disabled=!hist.length||S.done;
+    const ov=document.getElementById('over');ov.hidden=!S.done;
+    if(S.done){const w=sc[0]===sc[1]?-1:sc[0]>sc[1]?0:1;document.getElementById('ovT').textContent=w<0?'Unentschieden':`${NAME[w]} gewinnt!`;document.getElementById('ovP').textContent=`${sc[0]} zu ${sc[1]} Kästchen.`;}
+  }
+  svg.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)play(+t.dataset.i);});
+  document.getElementById('undo').onclick=()=>{if(hist.length){S=hist.pop();Spiel.save('kaestchen',{S,hist});draw();}};
+  const start=n=>{hist=[];S=fresh(n,S?1-S.start:0);Spiel.save('kaestchen',{S,hist});draw();};
+  document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{if(+b.dataset.n!==S.n&&(!hist.length||S.done||b.dataset.sure)){start(+b.dataset.n)}else if(+b.dataset.n!==S.n){b.dataset.sure=1;const t=b.textContent;b.textContent='Sicher?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t},2500);}});
+  document.getElementById('again').onclick=()=>start(S.n);
+  Spiel.reset(document.getElementById('reset'),()=>!S.done&&hist.length>0,()=>start(S.n));
+  Spiel.rules();
+  const d=Spiel.load('kaestchen');if(d&&d.S&&d.S.e){S=d.S;hist=d.hist||[];}
+  if(!S)S=fresh(5,0);
+  draw();
+}
+</script>
+</body>
+</html>

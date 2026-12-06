@@ -61,6 +61,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
  #die{grid-row:span 2;min-height:0;padding:8px}#die svg{width:90px;height:90px}
  .msg{font-size:16px;min-height:0}.list{display:none}
 }
+@media(max-width:600px){.top h1{font-size:19px}.top a{font-size:15px;white-space:nowrap}.top button{padding:10px 9px}}
 </style>
 </head>
 <body>
@@ -86,6 +87,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 </ul><button id="close">Verstanden</button></div></div>
 <div class="over" id="over" hidden><div><h2 id="ovT"></h2><p>Wer verloren hat, fängt die nächste Runde an.</p><button id="again">Noch eine Runde</button></div></div>
 
+<script>if(!window.structuredClone)window.structuredClone=o=>JSON.parse(JSON.stringify(o));</script>
 <script>
 {
   const PL=[{n:'Weiß',c:'#ffffff',e:'#8fb3a0'},{n:'Limette',c:'#c6f06b',e:'#5d8a1e'},{n:'Orange',c:'#ffa94d',e:'#b8621a'},{n:'Blau',c:'#74c0fc',e:'#2b74b0'}];
