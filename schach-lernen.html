@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Schach lernen</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<link rel="stylesheet" href="spiel.css">
+<style>
+/* Schach lernen: Übungsheft mit Sternchen. Links das Brett, rechts die Aufgabe, oben die Lektionen. */
+body{overflow:auto}
+.lessons{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;max-width:100%;scrollbar-width:none}
+.lessons button{flex:none;font-size:15px;padding:8px 12px;min-height:44px}
+.lessons button i{font-style:normal;color:var(--lime);margin-left:4px;font-size:13px}
+.wrap{display:grid;grid-template-columns:auto minmax(260px,360px);gap:24px;align-items:start;width:min(100%,1060px)}
+.board{--s:min(calc(100svh - 200px),58vw,620px);width:var(--s);height:var(--s)}
+.board svg{width:100%;height:100%;display:block;touch-action:manipulation}
+.sq{cursor:pointer}
+.panel{background:var(--deep);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.panel h2{margin:0;font-size:26px;font-weight:800;line-height:1.1}
+.panel p{margin:0}
+.task{background:rgba(198,240,107,.12);border-left:4px solid var(--lime);padding:10px 12px;border-radius:8px;font-weight:500}
+.fb{min-height:1.5em;font-weight:500}
+.fb.ok{color:var(--lime)}.fb.no{color:var(--red)}
+.stars{font-size:28px;letter-spacing:4px;color:var(--lime)}
+.stars s{color:#2a5a41;text-decoration:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row a{color:#fff;background:var(--green);text-decoration:none;border-radius:10px;padding:10px 14px;font-weight:500;min-height:44px;display:inline-flex;align-items:center}
+.count{color:var(--muted);font-size:15px}
+.panel button{background:var(--green)}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);justify-items:center}.board{--s:min(calc(100vw - 32px),calc(100svh - 330px));min-width:280px;min-height:280px}.panel{width:min(100%,620px)}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Schach lernen</h1><div class="btns"><a href="schach.html" style="background:var(--deep);border-radius:10px;padding:10px 14px">Zum Spiel</a></div></div>
+<div class="game" style="justify-content:flex-start">
+  <nav class="lessons" id="lessons" aria-label="Lektionen"></nav>
+  <div class="wrap">
+    <div class="board"><svg id="svg" viewBox="-4 0 84 84" role="img" aria-label="Schachbrett"></svg></div>
+    <div class="panel">
+      <span class="count" id="count"></span>
+      <h2 id="title"></h2>
+      <p id="intro"></p>
+      <div class="task" id="task"></div>
+      <div class="fb" id="fb" aria-live="polite"></div>
+      <div class="stars" id="stars"></div>
+      <div class="row"><button id="retry">Nochmal</button><button id="next">Weiter</button></div>
+    </div>
+  </div>
+</div>
+<script src="chess.js"></script>
+<script src="spiel.js"></script>
+<script>
+{
+  // Lektionen: coord = Felder finden, stars = Sterne einsammeln/Figuren schlagen, check/mate/esc = Aufgaben mit echter Stellung
+  const L=[
+    {n:'Das Brett',i:'Das Brett hat 64 Felder. Die Spalten heißen a bis h, die Reihen 1 bis 8. Jedes Feld hat so einen Namen, zum Beispiel e4. Weiß beginnt immer unten.',k:'coord'},
+    {n:'Turm',i:'Der Turm zieht gerade: waagerecht oder senkrecht, so weit er will. Über andere Figuren springen darf er nicht.',k:'stars',t:[
+      {p:{a1:'R'},s:['a6','f6','f2'],par:3},{p:{d4:'R',d6:'P',f4:'P'},s:['d5','h5','h8'],par:3}]},
+    {n:'Läufer',i:'Der Läufer zieht schräg, so weit er will. Er bleibt deshalb immer auf Feldern seiner Farbe.',k:'stars',t:[
+      {p:{c1:'B'},s:['e3','b6','d8'],par:3},{p:{f1:'B',d3:'P'},s:['g2','c6','e8'],par:3}]},
+    {n:'Dame',i:'Die Dame ist die stärkste Figur. Sie zieht wie Turm und Läufer zusammen: gerade und schräg, so weit sie will.',k:'stars',t:[
+      {p:{d1:'Q'},s:['d4','a7','g7'],par:3},{p:{d1:'Q',d3:'P',e2:'P'},s:['a4','a8','h1'],par:3}]},
+    {n:'Springer',i:'Der Springer springt im L: zwei Felder gerade und eins zur Seite. Er darf als einzige Figur über andere springen.',k:'stars',t:[
+      {p:{b1:'N'},s:['c3','d5','f6'],par:3},{p:{g1:'N',f2:'P',g2:'P',h2:'P'},s:['g3','h5'],par:3}]},
+    {n:'König',i:'Der König zieht ein Feld in jede Richtung. Er ist die wichtigste Figur: Wird er schachmatt gesetzt, ist die Partie verloren.',k:'stars',t:[
+      {p:{e1:'K'},s:['e3','g3','g5'],par:6}]},
+    {n:'Bauer',i:'Der Bauer zieht ein Feld geradeaus nach vorn, beim ersten Zug auch zwei. Schlagen darf er nur schräg nach vorn. Erreicht er die letzte Reihe, wird er zur Dame.',k:'stars',t:[
+      {p:{e2:'P'},s:['e4','e5'],par:2},{p:{d2:'P',e3:'p',f4:'p'},s:[],par:2,hint:'Schlage beide schwarzen Bauern.'},{p:{b5:'P',b6:'p',c6:'p'},s:['b8'],par:4,hint:'Mach aus dem Bauern eine Dame: Erreiche Feld b8.'}]},
+    {n:'Schlagen',i:'Zieht eine Figur auf ein Feld mit einer gegnerischen Figur, wird diese geschlagen und vom Brett genommen.',k:'stars',t:[
+      {p:{a1:'R',a5:'p',e5:'n',e8:'q'},s:[],par:3},{p:{d4:'N',e6:'p',c7:'b',a8:'r'},s:[],par:3},{p:{c1:'B',f4:'n',c7:'p',d8:'q'},s:[],par:3}]},
+    {n:'Schach geben',i:'Greifst du den gegnerischen König an, steht er im Schach. Der Gegner muss sofort etwas dagegen tun.',k:'check',t:['4k3/8/8/8/8/8/8/R3K3 w - - 0 1','4k3/8/8/8/4N3/8/8/4K3 w - - 0 1','4k3/8/8/8/8/8/8/4KB2 w - - 0 1']},
+    {n:'Raus aus dem Schach',i:'Steht dein König im Schach, gibt es drei Auswege: den Angreifer schlagen, eine Figur dazwischenstellen oder mit dem König wegziehen.',k:'esc',t:[
+      {f:'4k3/8/8/8/8/8/4r3/4K3 w - - 0 1',w:'cap',h:'Schlage den Turm, der deinem König Schach gibt.'},
+      {f:'4k3/4r3/8/8/8/8/8/3QK3 w - - 0 1',w:'block',h:'Stelle eine Figur zwischen Turm und König.'},
+      {f:'4k3/8/8/8/8/8/8/r3K3 w - - 0 1',w:'away',h:'Zieh mit dem König aus der Schusslinie.'}]},
+    {n:'Schachmatt',i:'Schachmatt: Der König steht im Schach und kann sich auf keine Weise retten. Damit ist die Partie gewonnen.',k:'mate',t:['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1','7k/8/6K1/8/8/8/1Q6/8 w - - 0 1','k7/6R1/8/8/8/8/8/6KR w - - 0 1','6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1']}
+  ];
+  const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+  const FILES='abcdefgh',sqXY=s=>[FILES.indexOf(s[0]),8-+s[1]],xySq=(x,y)=>FILES[x]+(8-y);
+  const svg=document.getElementById('svg'),$=id=>document.getElementById(id);
+  let prog=Spiel.load('schach-lernen')||{},cur=0,task=0,S=null;
+
+  // Zuggenerator für die Stern-Lektionen (nur weiße Figuren ziehen, Schwarz steht still)
+  function targets(pos,sq){
+    const t=pos[sq],up=t.toUpperCase(),[x,y]=sqXY(sq),out=[];
+    const add=(nx,ny)=>{if(nx<0||ny<0||nx>7||ny>7)return 'off';const s=xySq(nx,ny),o=pos[s];if(!o){out.push(s);return 'free'}if(o===o.toLowerCase()){out.push(s)}return 'stop'};
+    const slide=d=>d.forEach(([dx,dy])=>{let nx=x+dx,ny=y+dy;while(add(nx,ny)==='free'){nx+=dx;ny+=dy}});
+    const R=[[1,0],[-1,0],[0,1],[0,-1]],B=[[1,1],[1,-1],[-1,1],[-1,-1]];
+    if(up==='R')slide(R);else if(up==='B')slide(B);else if(up==='Q')slide([...R,...B]);
+    else if(up==='N')[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(([dx,dy])=>add(x+dx,y+dy));
+    else if(up==='K')[...R,...B].forEach(([dx,dy])=>add(x+dx,y+dy));
+    else if(up==='P'){const f=xySq(x,y-1);if(y>0&&!pos[f]){out.push(f);if(y===6&&!pos[xySq(x,y-2)])out.push(xySq(x,y-2));}
+      [-1,1].forEach(dx=>{if(x+dx<0||x+dx>7||y<1)return;const s=xySq(x+dx,y-1),o=pos[s];if(o&&o===o.toLowerCase())out.push(s)});}
+    return out;
+  }
+  function start(){
+    const l=L[cur];S={done:false,moves:0,sel:null,fb:'',fbOk:false,last:[]};
+    if(l.k==='coord'){S.goal=xySq(Math.random()*8|0,Math.random()*8|0);S.left=6;S.miss=0;}
+    else if(l.k==='stars'){const t=l.t[task];S.pos={...t.p};S.stars=[...t.s];}
+    else{const t=l.t[task],f=typeof t==='string'?t:t.f;S.g=new Chess(f);}
+    draw();
+  }
+  const isWhite=p=>p&&p===p.toUpperCase();
+  const blacksLeft=pos=>Object.values(pos).some(p=>p===p.toLowerCase());
+  function finish(stars){S.done=true;const key=cur+'.'+task;prog[key]=Math.max(prog[key]||0,stars);Spiel.save('schach-lernen',prog);}
+  function tap(sq){
+    const l=L[cur];if(S.done)return;
+    if(l.k==='coord'){
+      if(sq===S.goal){S.left--;S.fb=`Richtig, das ist ${sq}.`;S.fbOk=true;if(S.left<=0){finish(S.miss===0?3:S.miss<3?2:1);S.fb=S.miss?`Geschafft, mit ${S.miss} Fehlversuchen.`:'Perfekt, alle Felder auf Anhieb gefunden!';}
+        else S.goal=xySq(Math.random()*8|0,Math.random()*8|0);}
+      else{S.miss++;S.fb=`Das war ${sq}. Gesucht ist ${S.goal}.`;S.fbOk=false;}
+      return draw();
+    }
+    if(l.k==='stars'){
+      if(isWhite(S.pos[sq])){S.sel=S.sel===sq?null:sq;return draw();}
+      if(!S.sel||!targets(S.pos,S.sel).includes(sq))return;
+      const p=S.pos[S.sel];delete S.pos[S.sel];
+      S.pos[sq]=p==='P'&&sq[1]==='8'?'Q':p;S.last=[S.sel,sq];S.sel=Object.values(S.pos).filter(isWhite).length===1?sq:null;S.moves++;
+      S.stars=S.stars.filter(s=>s!==sq);
+      if(l.t[task].s.length?!S.stars.length:!blacksLeft(S.pos)){const par=l.t[task].par;const st=S.moves<=par?3:S.moves<=par+2?2:1;finish(st);
+        S.fb=st===3?`Super, in ${S.moves} Zügen. Kürzer geht es nicht.`:`Geschafft in ${S.moves} Zügen. Es geht auch in ${par}.`;S.fbOk=true;}
+      else S.fb='';
+      return draw();
+    }
+    // Aufgaben mit echter Stellung
+    const g=S.g,pc=g.get(sq);
+    if(pc&&pc.color===g.turn()){S.sel=S.sel===sq?null:sq;return draw();}
+    if(!S.sel)return;
+    const mv=g.moves({square:S.sel,verbose:true}).find(m=>m.to===sq);if(!mv)return;
+    const from=S.sel;g.move({from,to:sq,promotion:'q'});S.moves++;S.last=[from,sq];S.sel=null;
+    let ok=false,why='';
+    if(l.k==='check'){ok=g.in_check();why='Der schwarze König steht noch nicht im Schach.';}
+    else if(l.k==='mate'){ok=g.in_checkmate();why=g.in_check()?'Das ist Schach, aber der König kann noch entkommen.':'Das ist noch kein Schach.';}
+    else{const w=l.t[task].w;ok=w==='cap'?!!mv.captured:w==='block'?mv.piece!=='k':mv.piece==='k'&&!mv.captured;why=w==='cap'?'Das rettet den König, aber schlage diesmal den Angreifer.':w==='block'?'Das rettet den König, aber stelle diesmal eine Figur dazwischen.':'Das rettet den König, aber zieh diesmal mit dem König weg.';}
+    if(ok){finish(S.moves===1?3:S.moves===2?2:1);S.fb=l.k==='mate'?'Schachmatt! Richtig gelöst.':l.k==='check'?'Schach! Richtig.':'Richtig, der König ist in Sicherheit.';S.fbOk=true;}
+    else{S.fb=why+' Versuch es nochmal.';S.fbOk=false;g.undo();S.last=[];}
+    draw();
+  }
+  function pieceAt(sq){if(S.pos)return S.pos[sq]||null;const p=S.g&&S.g.get(sq);return p?(p.color==='w'?p.type.toUpperCase():p.type):null;}
+  function draw(){
+    const l=L[cur];let g='';
+    const tg=S.sel?(S.pos?targets(S.pos,S.sel):S.g.moves({square:S.sel,verbose:true}).map(m=>m.to)):[];
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      const sq=xySq(x,y),dark=(x+y)%2,X=x*10,Y=y*10+2;
+      g+=`<rect x="${X}" y="${Y}" width="10" height="10" fill="${dark?'#1d9053':'#e6f2ea'}"/>`;
+      if(S.last.includes(sq))g+=`<rect x="${X}" y="${Y}" width="10" height="10" fill="#c6f06b" fill-opacity=".4"/>`;
+      if(sq===S.sel)g+=`<rect x="${X+.4}" y="${Y+.4}" width="9.2" height="9.2" fill="none" stroke="#c6f06b" stroke-width=".8"/>`;
+      if(S.stars&&S.stars.includes(sq))g+=`<path transform="translate(${X+5} ${Y+5}) scale(.38)" d="M0-10L2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5 -5.9 8.1 -4.7 1.5 -9.5-3.1 -2.9-4z" fill="#ffd43b" stroke="#b8621a" stroke-width="1"/>`;
+      const p=pieceAt(sq);
+      if(p){const w=isWhite(p);g+=`<text x="${X+5}" y="${Y+8.3}" text-anchor="middle" font-size="9" fill="${w?'#fff':'#0b2a1c'}" stroke="${w?'#0b2a1c':'#e6f2ea'}" stroke-width=".35" paint-order="stroke" style="font-family:'Segoe UI Symbol','Apple Symbols','DejaVu Sans',serif">${GL[p.toLowerCase()]}&#xFE0E;</text>`;}
+      if(tg.includes(sq))g+=p?`<circle cx="${X+5}" cy="${Y+5}" r="4.4" fill="none" stroke="#ff7a59" stroke-width=".7"/>`:`<circle cx="${X+5}" cy="${Y+5}" r="1.5" fill="#0b3b26" fill-opacity=".45"/>`;
+      g+=`<rect class="sq" data-s="${sq}" x="${X}" y="${Y}" width="10" height="10" fill="transparent"/>`;
+    }
+    for(let i=0;i<8;i++){g+=`<text x="${i*10+5}" y="${84}" text-anchor="middle" font-size="2.6" fill="#a9c7b5" font-family="Rubik">${FILES[i]}</text><text x="-2" y="${i*10+8}" text-anchor="middle" font-size="2.6" fill="#a9c7b5" font-family="Rubik">${8-i}</text>`;}
+    svg.innerHTML=g;
+    $('lessons').innerHTML=L.map((x,i)=>{const n=x.k==='coord'?1:x.t.length,got=[...Array(n).keys()].reduce((a,k)=>a+(prog[i+'.'+k]||0),0);return `<button data-l="${i}" class="${i===cur?'on':''}">${i+1}. ${x.n}${got?`<i>${'★'.repeat(Math.round(got/n))}</i>`:''}</button>`}).join('');
+    const n=l.k==='coord'?1:l.t.length;
+    $('count').textContent=`Lektion ${cur+1} von ${L.length}${n>1?` · Aufgabe ${task+1} von ${n}`:''}`;
+    $('title').textContent=l.n;$('intro').textContent=l.i;
+    const t=l.t&&l.t[task];
+    $('task').textContent=l.k==='coord'?`Tippe auf das Feld ${S.goal}. Noch ${S.left} ${S.left===1?'Feld':'Felder'}.`
+      :l.k==='stars'?(t.hint||(t.s.length?'Sammle alle Sterne mit möglichst wenigen Zügen.':'Schlage alle schwarzen Figuren mit möglichst wenigen Zügen.'))+` (Bestwert: ${t.par} Züge)`
+      :l.k==='check'?'Weiß ist am Zug. Gib dem schwarzen König Schach.':l.k==='mate'?'Weiß ist am Zug. Setze Schwarz in einem Zug schachmatt.':t.h;
+    if(l.k==='coord'&&S.done)$('task').textContent='Alle Felder gefunden.';
+    $('fb').textContent=S.fb;$('fb').className='fb'+(S.fb?(S.fbOk?' ok':' no'):'');
+    const st=prog[cur+'.'+task]||0;$('stars').innerHTML=S.done?'★'.repeat(st)+'<s>'+'★'.repeat(3-st)+'</s>':'';
+    const last=cur===L.length-1&&task===n-1;
+    $('next').textContent=last?'Fertig! Jetzt spielen':'Weiter';
+  }
+  svg.addEventListener('click',e=>{const t=e.target.closest('[data-s]');if(t)tap(t.dataset.s);});
+  $('lessons').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){cur=+b.dataset.l;task=0;start();b.scrollIntoView({inline:'nearest',block:'nearest'});}});
+  $('retry').onclick=start;
+  $('next').onclick=()=>{const n=L[cur].k==='coord'?1:L[cur].t.length;if(task<n-1)task++;else if(cur<L.length-1){cur++;task=0;}else{location.href='schach.html';return;}start();};
+  start();
+}
+</script>
+</body>
+</html>

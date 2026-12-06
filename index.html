@@ -121,6 +121,7 @@ footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-
     memory:()=>{let s='';const c=[['#1d9053'],['#fff','Herz'],['#1d9053'],['#e8f7c9','pumpt'],['#1d9053'],['#1d9053'],['#1d9053'],['#1d9053']];c.forEach(([f,t],i)=>{const x=8+(i%4)*22,y=6+((i/4)|0)*27;s+=`<rect x="${x}" y="${y}" width="19" height="24" rx="3" fill="${f}" stroke="#c6f06b" stroke-width=".6"/>`;if(t)s+=`<text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-family="Rubik" font-weight="700" font-size="5" fill="#0b3b26">${t}</text>`;else s+=`<ellipse cx="${x+9.5}" cy="${y+12}" rx="6" ry="4.5" fill="none" stroke="#c6f06b" stroke-width=".8"/><circle cx="${x+8}" cy="${y+11}" r="1.8" fill="#c6f06b"/>`});return s},
     raten:()=>{let s=`<path d="M22 50 C21 40 23 28 22 14" stroke="#7fd3a4" stroke-width="1.6" fill="none"/>`;[[44,-1],[38,1],[32,-1],[26,1]].forEach(([y,d])=>s+=`<path d="M22 ${y} q${d*6} -6 ${d*12} -2 q${-d*6} 6 ${-d*12} 2z" fill="#c6f06b"/>`);s+=`<path d="M12 50h20l-3 9H15z" fill="#d9773a"/>`;'B_O_OGIE'.split('').forEach((c,i)=>{const x=44+i*6.5;s+=`<path d="M${x-2.5} 38h5" stroke="#fff" stroke-width="1"/>`;if(c!=='_')s+=`<text x="${x}" y="36" text-anchor="middle" font-family="Rubik" font-weight="800" font-size="7" fill="#fff">${c}</text>`});return s},
     raus:()=>{let s='';const c=['#fff','#c6f06b','#ffa94d','#74c0fc'];[[14,10],[86,10],[86,52],[14,52]].forEach(([x,y],k)=>s+=disc(x,y,c[k],8));for(let i=0;i<9;i++)s+=disc(22+i*7,31,'#fff',2.4);s+=`<rect x="42" y="18" width="16" height="16" rx="3" fill="#fff"/>${disc(46,22,'#0b3b26',1.5)}${disc(50,26,'#0b3b26',1.5)}${disc(54,30,'#0b3b26',1.5)}`;return s},
+    lernen:()=>{let s='';for(let y=0;y<5;y++)for(let x=0;x<8;x++)if((x+y)%2)s+=`<rect x="${x*12+2}" y="${y*12+2}" width="12" height="12" fill="#1d9053"/>`;[[3,1],[6,1],[6,4]].forEach(([x,y])=>s+=`<path transform="translate(${x*12+8} ${y*12+8}) scale(.42)" d="M0-10L2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5 -5.9 8.1 -4.7 1.5 -9.5-3.1 -2.9-4z" fill="#ffd43b"/>`);s+=`<rect x="31" y="38" width="10" height="12" rx="2" fill="#fff"/><rect x="30" y="36" width="12" height="4" rx="1" fill="#fff"/><path d="M36 36v-20h36" stroke="#c6f06b" stroke-width="1.4" stroke-dasharray="2 2" fill="none"/>`;return s},
     schach:()=>{let s='';for(let y=0;y<5;y++)for(let x=0;x<8;x++)if((x+y)%2)s+=`<rect x="${x*12+2}" y="${y*12+2}" width="12" height="12" fill="#1d9053"/>`;s+=`<path d="M44 52h14l-2-6h-10z M47 46l1-12h6l1 12z M46 34h10v-3h-10z M47 31l2-6h4l2 6z" fill="#fff"/>`;return s}
   };
   const SHELVES=[
@@ -129,11 +130,12 @@ footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-
       {h:'vier.html',d:'vier',n:'Viererreihe',p:'Steine einwerfen, vier in einer Reihe gewinnen.',m:['2 Spieler','ca. 5 Min.']},
       {h:'kaestchen.html',d:'kaestchen',n:'Punkte und Kästchen',p:'Striche ziehen, Kästchen einsacken.',m:['2 Spieler','ca. 10 Min.']},
       {h:'reaktion.html',d:'reaktion',n:'Reaktionsduell',p:'Wer tippt zuerst, wenn es grün wird?',m:['2 Spieler','ca. 3 Min.']},
-      {d:'schach',n:'Schach',p:'Vom Kollegen gebaut, wird eingebunden.',m:['Kommt bald']}]},
+      {h:'schach.html',d:'schach',n:'Zauberschach',p:'Schach in 3D, zu zweit oder gegen die KI. Von einem Kollegen gebaut.',m:['1 bis 2 Spieler','ab Klasse 5']}]},
     {id:'allein',t:'Allein knobeln',s:'Für alle, die gerade lieber still für sich spielen.',g:[
       {h:'blockpuzzle.html',d:'block',n:'Blockpuzzle',p:'Formen legen, Reihen räumen.',m:['1 Spieler','beliebig']},
       {h:'sudoku.html',d:'sudoku',n:'Sudoku',p:'Jede Zahl einmal pro Zeile, Spalte und Kästchen.',m:['1 Spieler','3 Stufen']},
       {h:'schiebe.html',d:'schiebe',n:'Schiebepuzzle',p:'Zahlen in die richtige Reihenfolge schieben.',m:['1 Spieler','3×3 bis 5×5']},
+      {h:'schach-lernen.html',d:'lernen',n:'Schach lernen',p:'Elf kurze Lektionen: von den Figurenzügen bis zum ersten Schachmatt.',m:['1 Spieler','11 Lektionen']},
       {h:'memory.html',d:'memory',n:'Bio-Memory',p:'Fachbegriff und Erklärung finden. Auch zu zweit.',m:['1 bis 2 Spieler','5 Themen']}]},
     {id:'gruppe',t:'Gruppe und Teams',s:'Für drei, vier oder zwei Teams an einem Gerät.',g:[
       {h:'raus.html',d:'raus',n:'Raus mit dir!',p:'Würfeln, ziehen, rauswerfen.',m:['2 bis 4 Spieler','ca. 25 Min.']},
