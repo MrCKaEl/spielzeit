@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blockpuzzle</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<style>
+/* VOICE ruhig, konzentriert, ein Spiel für eine Person
+   IDEA ein Setzkasten: Holzteile aus der Schale ins Raster legen
+   PICTURE das 8×8-Raster groß, darunter die Schale mit drei Teilen
+   COLOUR Tannengrund, Werder-Grün, Limette und Weiß als Teile
+   TYPE Rubik 800 + Rubik
+   LAYOUT Punkte oben, Raster mittig, Schale darunter; breit: Schale rechts */
+:root{--green:#1d9053;--deep:#0b3b26;--deeper:#072a1b;--lime:#c6f06b;--ink:#eaf4ee;--muted:#a9c7b5;--cell:#0f4630}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--deeper);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:var(--green)}
+.top a{color:#fff;text-decoration:none;font-weight:500;font-size:16px;padding:8px 0}
+.top h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+button{font:500 16px Rubik,system-ui,sans-serif;color:#fff;background:var(--deep);border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.game{flex:1;display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:28px;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.board{--s:min(calc(100svh - 150px),56vw,620px);width:var(--s);height:var(--s);display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:8px;background:var(--deep);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.c{border-radius:6px;background:var(--cell);position:relative}
+.c.f{box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.35)}
+.c.ok{background:rgba(198,240,107,.45)}
+.c.line{outline:2px solid var(--lime);outline-offset:-2px}
+.c.gone{animation:gone .35s ease-out forwards}
+@keyframes gone{from{transform:scale(1);opacity:1}to{transform:scale(.3);opacity:0}}
+@media(prefers-reduced-motion:reduce){.c.gone{animation:none;opacity:0}}
+.side{display:flex;flex-direction:column;gap:18px;width:min(300px,30vw)}
+.score{display:flex;gap:12px}
+.score div{flex:1;background:var(--deep);border-radius:14px;padding:10px 14px}
+.score span{display:block;font-size:13px;color:var(--muted)}
+.score b{font-size:32px;font-weight:800;line-height:1.1}
+.tray{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.slot{height:130px;border-radius:16px;background:rgba(29,144,83,.18);display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+.slot.sel{outline:3px solid var(--lime)}
+.slot.dead .pc{opacity:.3}
+.pc{display:grid;gap:3px}
+.pc i{width:22px;height:22px;border-radius:5px;display:block}
+.pc i.f{box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.35)}
+.hint{color:var(--muted);font-size:15px;margin:0}
+.ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:5;display:grid;gap:4px;opacity:.92}
+.ghost i{border-radius:6px;display:block}
+.ghost i.f{box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.35),0 6px 14px rgba(0,0,0,.3)}
+.over{position:fixed;inset:0;background:rgba(4,20,12,.82);display:flex;align-items:center;justify-content:center;padding:24px;z-index:9}
+.over>div{background:var(--green);border-radius:20px;padding:26px 28px;text-align:center;max-width:360px}
+.over h2{margin:0 0 6px;font-size:32px;font-weight:800}
+.over p{margin:0 0 18px}
+@media(max-width:820px){
+ body{overflow:auto}
+ .game{grid-template-columns:minmax(0,1fr);gap:14px;align-content:start;justify-items:center}
+ .board{--s:min(calc(100vw - 32px),calc(100svh - 330px),560px);min-width:270px;min-height:270px;gap:3px;padding:6px}
+ .side{width:min(100%,560px);order:-1;display:contents}
+ .score{order:-1;width:min(100%,560px)}
+ .tray{flex-direction:row;width:min(100%,560px)}
+ .slot{flex:1;height:110px}.pc i{width:16px;height:16px}
+ .hint{display:none}
+}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Blockpuzzle</h1><button id="reset">Neu</button></div>
+<div class="game">
+  <div class="board" id="board" aria-label="Spielfeld 8 mal 8"></div>
+  <div class="side">
+    <div class="score"><div><span>Punkte</span><b id="pts">0</b></div><div><span>Rekord auf diesem iPad</span><b id="best">0</b></div></div>
+    <div class="tray" id="tray"></div>
+    <p class="hint">Teil ins Raster ziehen. Volle Reihen und Spalten verschwinden. Das Spiel endet, wenn kein Teil mehr passt.</p>
+  </div>
+</div>
+<div class="over" id="over" hidden><div><h2>Kein Platz mehr</h2><p id="ovP"></p><button id="again">Neue Runde</button></div></div>
+
+<script>
+{
+  const COL=['#c6f06b','#ffffff','#7fd3a4','#3fbf7f','#e8f7c9','#a6e35a'];
+  const R=a=>a.map(r=>r.split('').map(Number));
+  const SH=[
+    R(['1']),R(['11']),R(['1','1']),R(['111']),R(['1','1','1']),R(['1111']),R(['1','1','1','1']),R(['11111']),R(['1','1','1','1','1']),
+    R(['11','11']),R(['111','111','111']),R(['111','111']),R(['11','11','11']),
+    R(['10','11']),R(['01','11']),R(['11','10']),R(['11','01']),
+    R(['100','100','111']),R(['001','001','111']),R(['111','100','100']),R(['111','001','001']),
+    R(['10','10','11']),R(['01','01','11']),R(['111','100']),R(['111','001']),
+    R(['111','010']),R(['010','111']),R(['10','11','10']),R(['01','11','01']),
+    R(['110','011']),R(['011','110']),R(['10','11','01']),R(['01','11','10'])
+  ];
+  const boardEl=document.getElementById('board'),trayEl=document.getElementById('tray');
+  let S,best=0;
+  try{best=+localStorage.getItem('block-best')||0}catch(e){}
+  const rnd=()=>({s:Math.floor(Math.random()*SH.length),c:Math.floor(Math.random()*COL.length)});
+  function fresh(){return {g:Array(64).fill(-1),tray:[rnd(),rnd(),rnd()],pts:0,over:false,streak:0}}
+  const cells=p=>{const out=[];SH[p.s].forEach((r,y)=>r.forEach((v,x)=>{if(v)out.push([x,y])}));return out};
+  const fits=(g,p,ox,oy)=>cells(p).every(([x,y])=>{const X=ox+x,Y=oy+y;return X>=0&&Y>=0&&X<8&&Y<8&&g[Y*8+X]<0});
+  const anyFit=(g,p)=>{for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(fits(g,p,x,y))return true;return false};
+  function full(g){
+    const rows=[],cols=[];
+    for(let k=0;k<8;k++){let r=true,c=true;for(let j=0;j<8;j++){if(g[k*8+j]<0)r=false;if(g[j*8+k]<0)c=false}if(r)rows.push(k);if(c)cols.push(k)}
+    const set=new Set();rows.forEach(y=>{for(let x=0;x<8;x++)set.add(y*8+x)});cols.forEach(x=>{for(let y=0;y<8;y++)set.add(y*8+x)});
+    return {n:rows.length+cols.length,set};
+  }
+  let sel=-1,preview=null;
+  function place(k,ox,oy){
+    const p=S.tray[k];if(!p||!fits(S.g,p,ox,oy))return false;
+    cells(p).forEach(([x,y])=>S.g[(oy+y)*8+ox+x]=p.c);
+    const {n,set}=full(S.g),old={};
+    set.forEach(i=>{old[i]=S.g[i];S.g[i]=-1});
+    S.streak=n?S.streak+1:0;
+    S.pts+=cells(p).length+(n?10*n*n*Math.min(S.streak,3):0);
+    S.tray[k]=null;
+    if(S.tray.every(t=>!t))S.tray=[rnd(),rnd(),rnd()];
+    if(!S.tray.some(t=>t&&anyFit(S.g,t)))S.over=true;
+    if(S.pts>best){best=S.pts;try{localStorage.setItem('block-best',best)}catch(e){}}
+    sel=-1;preview=null;save();draw(old);
+    return true;
+  }
+  function draw(gone){
+    let pv=new Set(),ln=new Set();
+    if(preview&&S.tray[preview.k]&&fits(S.g,S.tray[preview.k],preview.x,preview.y)){
+      const p=S.tray[preview.k],g=S.g.slice();
+      cells(p).forEach(([x,y])=>{const i=(preview.y+y)*8+preview.x+x;pv.add(i);g[i]=p.c});
+      ln=full(g).set;
+    }
+    let h='';
+    for(let i=0;i<64;i++){
+      const v=S.g[i];
+      if(gone&&gone[i]!=null)h+=`<div class="c f gone" style="background:${COL[gone[i]]}"></div>`;
+      else h+=`<div class="c${v>=0?' f':''}${pv.has(i)?' ok':''}${ln.has(i)&&v>=0?' line':''}" data-i="${i}"${v>=0?` style="background:${COL[v]}"`:''}></div>`;
+    }
+    boardEl.innerHTML=h;
+    trayEl.innerHTML=S.tray.map((p,k)=>{
+      if(!p)return `<div class="slot" data-k="${k}"></div>`;
+      const sh=SH[p.s];
+      return `<div class="slot${k===sel?' sel':''}${anyFit(S.g,p)?'':' dead'}" data-k="${k}"><div class="pc" style="grid-template-columns:repeat(${sh[0].length},auto)">${sh.flat().map(v=>`<i${v?` class="f" style="background:${COL[p.c]}"`:''}></i>`).join('')}</div></div>`;
+    }).join('');
+    document.getElementById('pts').textContent=S.pts;
+    document.getElementById('best').textContent=best;
+    const ov=document.getElementById('over');ov.hidden=!S.over;
+    if(S.over)document.getElementById('ovP').textContent=`${S.pts} Punkte${S.pts>=best&&S.pts>0?', neuer Rekord!':'.'} Rekord: ${best}.`;
+  }
+
+  // Ziehen mit Finger oder Maus; Antippen und dann Feld antippen geht auch
+  let drag=null;
+  const cellSize=()=>{const r=boardEl.getBoundingClientRect();return {r,cs:(r.width-12)/8}};
+  trayEl.addEventListener('pointerdown',e=>{
+    const sl=e.target.closest('.slot');if(!sl||S.over)return;
+    const k=+sl.dataset.k,p=S.tray[k];if(!p)return;
+    e.preventDefault();
+    const {cs}=cellSize(),sh=SH[p.s],w=sh[0].length,hgt=sh.length;
+    const gh=document.createElement('div');gh.className='ghost';
+    gh.style.gridTemplateColumns=`repeat(${w},${cs-4}px)`;gh.style.gridAutoRows=`${cs-4}px`;
+    gh.innerHTML=sh.flat().map(v=>`<i${v?` class="f" style="background:${COL[p.c]}"`:''}></i>`).join('');
+    document.body.appendChild(gh);
+    const lift=e.pointerType==='mouse'?0:cs*1.2;
+    drag={k,gh,w:w*cs,h:hgt*cs,lift,sx:e.clientX,sy:e.clientY,moved:false};
+    move(e);
+  });
+  function move(e){
+    if(!drag)return;
+    if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>8)drag.moved=true;
+    const left=e.clientX-drag.w/2,top=e.clientY-drag.h/2-drag.lift;
+    drag.gh.style.transform=`translate(${left}px,${top}px)`;
+    const {r,cs}=cellSize();
+    const x=Math.round((left-r.left-6)/cs),y=Math.round((top-r.top-6)/cs);
+    const np={k:drag.k,x,y};
+    if(!preview||preview.x!==x||preview.y!==y){preview=np;draw();}
+  }
+  addEventListener('pointermove',move);
+  addEventListener('pointerup',()=>{
+    if(!drag)return;
+    const d=drag;drag=null;d.gh.remove();
+    if(!d.moved){preview=null;sel=sel===d.k?-1:d.k;return draw();}
+    if(!(preview&&place(d.k,preview.x,preview.y))){preview=null;draw();}
+  });
+  addEventListener('pointercancel',()=>{if(drag){drag.gh.remove();drag=null;preview=null;draw();}});
+  boardEl.addEventListener('click',e=>{
+    const c=e.target.closest('[data-i]');if(!c||sel<0||!S.tray[sel])return;
+    const i=+c.dataset.i,cl=cells(S.tray[sel]),[fx,fy]=cl[0];
+    place(sel,i%8-fx,(i>>3)-fy);
+  });
+  const newGame=()=>{S=fresh();sel=-1;preview=null;save();draw();};
+  const rb=document.getElementById('reset');
+  rb.onclick=()=>{if(S.over||S.pts===0||rb.dataset.sure){delete rb.dataset.sure;rb.textContent='Neu';newGame();}else{rb.dataset.sure=1;rb.textContent='Sicher?';setTimeout(()=>{delete rb.dataset.sure;rb.textContent='Neu'},2500);}};
+  document.getElementById('again').onclick=newGame;
+  function save(){try{localStorage.setItem('block',JSON.stringify(S))}catch(e){}}
+  try{const d=JSON.parse(localStorage.getItem('block')||'null');if(d&&d.g&&d.tray)S=d;}catch(e){}
+  if(!S)S=fresh();
+  draw();
+}
+</script>
+</body>
+</html>

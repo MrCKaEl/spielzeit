@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Raus mit dir!</title>
+<link rel="stylesheet" href="fonts/rubik.css">
+<style>
+/* VOICE fröhlich, für zwei bis vier am Tisch
+   IDEA ein Kreuzbrett aus dem Spieleschrank, iPad liegt flach in der Mitte
+   PICTURE das Brett groß, daneben der Würfel als großer Knopf
+   COLOUR Tannengrund, Werder-Grün, vier Figurenfarben: Weiß, Limette, Orange, Blau
+   TYPE Rubik 800 + Rubik
+   LAYOUT Brett links, Würfel und Ansage rechts; schmal: untereinander */
+:root{--green:#1d9053;--deep:#0b3b26;--deeper:#072a1b;--lime:#c6f06b;--ink:#eaf4ee;--muted:#a9c7b5}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--deeper);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:var(--green)}
+.top a{color:#fff;text-decoration:none;font-weight:500;font-size:16px;padding:8px 0}
+.top h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.btns{display:flex;gap:8px}
+button{font:500 16px Rubik,system-ui,sans-serif;color:#fff;background:var(--deep);border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.game{flex:1;display:grid;grid-template-columns:min(calc(100svh - 110px),62vw) minmax(220px,300px);justify-content:center;align-items:center;gap:24px;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.board{width:100%;aspect-ratio:1}
+.board svg{width:100%;height:100%;display:block;touch-action:manipulation}
+.side{display:flex;flex-direction:column;gap:16px;align-items:stretch}
+.turn{border-radius:16px;padding:14px 16px;background:var(--deep);border-left:10px solid var(--c,#fff)}
+.turn b{display:block;font-size:24px;font-weight:800;line-height:1.15}
+.turn span{color:var(--muted);font-size:15px}
+#die{background:var(--deep);border-radius:22px;padding:14px;display:flex;align-items:center;justify-content:center;min-height:150px}
+#die svg{width:110px;height:110px}
+#die.ready{outline:4px solid var(--c,#fff);outline-offset:-4px}
+.msg{font-size:18px;font-weight:500;min-height:3em}
+.list{display:flex;flex-direction:column;gap:6px}
+.list div{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted)}
+.list i{width:14px;height:14px;border-radius:50%;display:block}
+.hit{cursor:pointer}
+.pulse{animation:p .8s ease-in-out infinite alternate}
+@keyframes p{from{opacity:.3}to{opacity:1}}
+.roll{animation:r .45s ease-out}
+@keyframes r{from{transform:rotate(-200deg) scale(.7)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.pulse,.roll{animation:none}}
+.over{position:fixed;inset:0;background:rgba(4,20,12,.82);display:flex;align-items:center;justify-content:center;padding:24px;z-index:9}
+.over>div{background:var(--green);border-radius:20px;padding:26px 28px;text-align:center;max-width:440px}
+.over h2{margin:0 0 6px;font-size:32px;font-weight:800}
+.over p{margin:0 0 16px}
+.over ul{text-align:left;margin:0 0 18px;padding-left:1.2em}
+.over li{margin-bottom:6px}
+.pick{display:flex;gap:10px;justify-content:center;margin-bottom:14px}
+.pick button{font-size:20px;font-weight:700;min-width:64px}
+.pick button.on{background:#fff;color:var(--deep)}
+@media(max-width:820px){
+ body{overflow:auto}
+ .game{grid-template-columns:minmax(0,1fr);align-content:start;justify-items:center}
+ .board{width:min(100%,calc(100svh - 280px));min-width:280px}
+ .side{width:min(100%,560px);display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px}
+ #die{grid-row:span 2;min-height:0;padding:8px}#die svg{width:90px;height:90px}
+ .msg{font-size:16px;min-height:0}.list{display:none}
+}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Raus mit dir!</h1><div class="btns"><button id="rules">Regeln</button><button id="undo">Zurück</button><button id="reset">Neu</button></div></div>
+<div class="game">
+  <div class="board"><svg id="svg" viewBox="-2 -2 114 114" role="img" aria-label="Spielbrett"></svg></div>
+  <div class="side">
+    <div class="turn" id="turn"><b id="who"></b><span id="sub"></span></div>
+    <button id="die" aria-label="Würfeln"></button>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<div class="over" id="setup"><div><h2>Wie viele spielen?</h2><p>Legt das iPad flach in die Mitte. Jede Farbe startet aus ihrer Ecke.</p>
+  <div class="pick" id="pick"><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
+  <button id="go">Los geht's</button></div></div>
+<div class="over" id="help" hidden><div><h2>So geht's</h2><ul>
+  <li>Würfel antippen, dann die blinkende Figur antippen.</li>
+  <li>Mit einer 6 kommt eine Figur aus der Ecke auf dein Startfeld. Nach einer 6 würfelst du noch einmal.</li>
+  <li>Sind alle deine Figuren in der Ecke, hast du drei Versuche für die 6.</li>
+  <li>Landest du auf einer fremden Figur, muss sie raus zurück in ihre Ecke. Auf eigene Figuren darfst du nicht ziehen.</li>
+  <li>Nach einer Runde geht es in die eigene Zielreihe. Dort zählt jeder Schritt genau. Wer zuerst alle vier im Ziel hat, gewinnt.</li>
+</ul><button id="close">Verstanden</button></div></div>
+<div class="over" id="over" hidden><div><h2 id="ovT"></h2><p>Wer verloren hat, fängt die nächste Runde an.</p><button id="again">Noch eine Runde</button></div></div>
+
+<script>
+{
+  const PL=[{n:'Weiß',c:'#ffffff',e:'#8fb3a0'},{n:'Limette',c:'#c6f06b',e:'#5d8a1e'},{n:'Orange',c:'#ffa94d',e:'#b8621a'},{n:'Blau',c:'#74c0fc',e:'#2b74b0'}];
+  const TRACK=[[0,4],[1,4],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[4,0],[5,0],[6,0],[6,1],[6,2],[6,3],[6,4],[7,4],[8,4],[9,4],[10,4],[10,5],[10,6],[9,6],[8,6],[7,6],[6,6],[6,7],[6,8],[6,9],[6,10],[5,10],[4,10],[4,9],[4,8],[4,7],[4,6],[3,6],[2,6],[1,6],[0,6],[0,5]];
+  const LANE=[[[1,5],[2,5],[3,5],[4,5]],[[5,1],[5,2],[5,3],[5,4]],[[9,5],[8,5],[7,5],[6,5]],[[5,9],[5,8],[5,7],[5,6]]];
+  const BASE=[[[0,0],[1,0],[0,1],[1,1]],[[9,0],[10,0],[9,1],[10,1]],[[9,9],[10,9],[9,10],[10,10]],[[0,9],[1,9],[0,10],[1,10]]];
+  const SEAT={2:[0,2],3:[0,1,2],4:[0,1,2,3]};
+  const svg=document.getElementById('svg'),dieEl=document.getElementById('die');
+  let S=null,hist=[],pickN=2,rolling=false;
+
+  function fresh(n,first){return {n,seats:SEAT[n],cur:first||0,pos:SEAT[n].map(()=>[-1,-1,-1,-1]),die:0,phase:'roll',tries:0,win:-1,note:'',lastLoser:-1}}
+  const col=s=>s.seats[s.cur];
+  const abs=(c,r)=>(c*10+r)%40;
+  const xy=(c,r,k)=>r<0?BASE[c][k]:r<40?TRACK[abs(c,r)]:LANE[c][r-40];
+  function moves(s){
+    const p=s.cur,c=s.seats[p],d=s.die,mine=s.pos[p],out=[];
+    mine.forEach((r,k)=>{
+      let to;
+      if(r<0){if(d!==6)return;to=0;}else{to=r+d;if(to>43)return;}
+      if(mine.some((o,j)=>j!==k&&o===to))return;
+      out.push({k,to});
+    });
+    return out;
+  }
+  const allHome=s=>s.pos[s.cur].every(r=>r<0||r>=40)&&[1,2,3,4,5].every(d=>!moves({...s,die:d}).length);
+  function roll(){
+    if(!S||S.win>=0||S.phase!=='roll'||rolling)return;
+    const s=structuredClone(S);
+    if(!s.tries)s.tries=allHome(s)?3:1;
+    s.die=1+Math.floor(Math.random()*6);s.tries--;
+    const m=moves(s),who=PL[col(s)].n;
+    if(m.length){s.phase='move';s.note=`${who} hat eine ${s.die}. Figur antippen.`;}
+    else if(s.tries>0){s.note=`${who} hat eine ${s.die}. Noch ${s.tries} ${s.tries>1?'Versuche':'Versuch'}.`;}
+    else{s.note=`${who} hat eine ${s.die} und kann nicht ziehen.`;next(s,false);}
+    hist.push(S);S=s;save();rolling=true;draw(true);setTimeout(()=>rolling=false,350);
+  }
+  function next(s,again){s.tries=0;s.phase='roll';if(!again)s.cur=(s.cur+1)%s.n;}
+  function tap(p,k){
+    if(!S||S.phase!=='move'||p!==S.cur)return;
+    const mv=moves(S).find(m=>m.k===k);if(!mv)return;
+    const s=structuredClone(S),c=col(s),who=PL[c].n;
+    s.pos[p][k]=mv.to;let hit='';
+    if(mv.to<40){const a=abs(c,mv.to);
+      s.pos.forEach((arr,q)=>{if(q===p)return;arr.forEach((r,j)=>{if(r>=0&&r<40&&abs(s.seats[q],r)===a){arr[j]=-1;hit=PL[s.seats[q]].n}})});}
+    s.note=hit?`${who} wirft ${hit} raus!`:'';
+    if(s.pos[p].every(r=>r>=40)){s.win=p;s.phase='done';}
+    else{const six=s.die===6;next(s,six);if(six)s.note+=(s.note?' ':'')+`${who} darf noch mal würfeln.`;}
+    hist.push(S);if(hist.length>200)hist.shift();S=s;save();draw();
+  }
+  const pip={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
+  function draw(anim){
+    let g=`<rect x="-2" y="-2" width="114" height="114" rx="6" fill="#0b3b26"/>`;
+    const cx=([x,y])=>[x*10+5,y*10+5];
+    const seated=S?S.seats:[0,1,2,3];
+    for(let c=0;c<4;c++){
+      const on=seated.includes(c),P=PL[c];
+      const [bx,by]=BASE[c][0];g+=`<rect x="${bx*10-1}" y="${by*10-1}" width="22" height="22" rx="5" fill="${P.c}" fill-opacity="${on?.22:.06}"/>`;
+      BASE[c].forEach(q=>{const [x,y]=cx(q);g+=`<circle cx="${x}" cy="${y}" r="3.6" fill="none" stroke="${P.c}" stroke-opacity="${on?.7:.2}" stroke-width=".6"/>`});
+      LANE[c].forEach(q=>{const [x,y]=cx(q);g+=`<circle cx="${x}" cy="${y}" r="4" fill="${P.c}" fill-opacity="${on?.35:.1}" stroke="${P.c}" stroke-opacity="${on?.8:.25}" stroke-width=".5"/>`});
+    }
+    TRACK.forEach((q,i)=>{const [x,y]=cx(q),st=i%10===0?PL[i/10]:null;
+      g+=`<circle cx="${x}" cy="${y}" r="4" fill="${st?st.c:'#1d9053'}" fill-opacity="${st?.55:1}" stroke="#e6f2ea" stroke-opacity=".55" stroke-width=".5"/>`;
+      if(st)g+=`<path d="M${x-1.6} ${y-2}l3.2 2-3.2 2z" fill="#0b3b26" transform="rotate(${[0,90,180,270][i/10]} ${x} ${y})"/>`;});
+    g+=`<circle cx="55" cy="55" r="3" fill="#c6f06b" fill-opacity=".5"/>`;
+    if(S){
+      const mv=S.phase==='move'?moves(S).map(m=>m.k):[];
+      S.pos.forEach((arr,p)=>{const c=S.seats[p],P=PL[c];arr.forEach((r,k)=>{
+        const [x,y]=cx(xy(c,r,k)),act=p===S.cur&&mv.includes(k);
+        if(act)g+=`<circle class="pulse" cx="${x}" cy="${y}" r="5.2" fill="none" stroke="#c6f06b" stroke-width="1.1"/>`;
+        g+=`<ellipse cx="${x+.4}" cy="${y+2.6}" rx="3" ry="1.3" fill="#000" fill-opacity=".35"/><path d="M${x-2.8} ${y+2.4}q2.8-1.4 5.6 0l-1.2-3.4h-3.2z" fill="${P.c}" stroke="${P.e}" stroke-width=".4"/><circle cx="${x}" cy="${y-1.6}" r="2.1" fill="${P.c}" stroke="${P.e}" stroke-width=".4"/><circle cx="${x-.7}" cy="${y-2.3}" r=".7" fill="#fff" fill-opacity=".6"/>`;
+        if(act)g+=`<circle class="hit" data-p="${p}" data-k="${k}" cx="${x}" cy="${y}" r="5.5" fill="transparent"/>`;
+      })});
+    }
+    svg.innerHTML=g;
+    if(!S)return;
+    const c=col(S),P=PL[c];
+    document.documentElement.style.setProperty('--c',P.c);
+    document.getElementById('who').textContent=S.win>=0?`${PL[S.seats[S.win]].n} gewinnt!`:`${P.n} ist dran`;
+    document.getElementById('sub').textContent=S.win>=0?'':S.phase==='roll'?'Würfel antippen':'Figur antippen';
+    const d=S.die||6;
+    dieEl.innerHTML=`<svg viewBox="0 0 100 100" class="${anim?'roll':''}"><rect x="6" y="6" width="88" height="88" rx="18" fill="${S.die?'#fff':'#ffffff55'}"/>${pip[d].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8.5" fill="#0b3b26"/>`).join('')}</svg>`;
+    dieEl.classList.toggle('ready',S.phase==='roll'&&S.win<0);
+    dieEl.disabled=S.phase!=='roll'||S.win>=0;
+    document.getElementById('msg').textContent=S.note||'';
+    document.getElementById('list').innerHTML=S.seats.map((c,p)=>`<div><i style="background:${PL[c].c}"></i>${PL[c].n}: ${S.pos[p].filter(r=>r>=40).length} von 4 im Ziel</div>`).join('');
+    document.getElementById('undo').disabled=!hist.length;
+    document.getElementById('over').hidden=S.win<0;
+    if(S.win>=0)document.getElementById('ovT').textContent=`${PL[S.seats[S.win]].n} gewinnt!`;
+  }
+  svg.addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(t)tap(+t.dataset.p,+t.dataset.k);});
+  dieEl.onclick=roll;
+  document.getElementById('undo').onclick=()=>{if(hist.length){S=hist.pop();save();draw();}};
+  const setup=document.getElementById('setup'),pick=document.getElementById('pick');
+  const showPick=()=>pick.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.n===pickN));
+  pick.onclick=e=>{const b=e.target.closest('[data-n]');if(b){pickN=+b.dataset.n;showPick();}};
+  document.getElementById('go').onclick=()=>{S=fresh(pickN,0);hist=[];setup.hidden=true;save();draw();};
+  const rb=document.getElementById('reset');
+  rb.onclick=()=>{if(!S||S.win>=0||!hist.length||rb.dataset.sure){delete rb.dataset.sure;rb.textContent='Neu';S=null;setup.hidden=false;draw();}else{rb.dataset.sure=1;rb.textContent='Sicher?';setTimeout(()=>{delete rb.dataset.sure;rb.textContent='Neu'},2500);}};
+  document.getElementById('again').onclick=()=>{const n=S.n,w=S.win;S=fresh(n,(w+n-1)%n);hist=[];save();draw();};
+  const help=document.getElementById('help');
+  document.getElementById('rules').onclick=()=>help.hidden=false;
+  document.getElementById('close').onclick=()=>help.hidden=true;
+  function save(){try{localStorage.setItem('raus',JSON.stringify(S))}catch(e){}}
+  try{const d=JSON.parse(localStorage.getItem('raus')||'null');if(d&&d.pos&&d.win<0){S=d;setup.hidden=true;}}catch(e){}
+  showPick();draw();
+}
+</script>
+</body>
+</html>
