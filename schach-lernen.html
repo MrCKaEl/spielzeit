@@ -34,6 +34,7 @@ body{overflow:auto}
 <body>
 <div class="top"><a href="index.html">‹ Alle Spiele</a><h1>Schach lernen</h1><div class="btns"><a href="schach.html" style="background:var(--deep);border-radius:10px;padding:10px 14px">Zum Spiel</a></div></div>
 <div class="game" style="justify-content:flex-start">
+  <nav class="lessons" id="tracks" aria-label="Kurse"></nav>
   <nav class="lessons" id="lessons" aria-label="Lektionen"></nav>
   <div class="wrap">
     <div class="board"><svg id="svg" viewBox="-4 0 84 84" role="img" aria-label="Schachbrett"></svg></div>
@@ -53,7 +54,7 @@ body{overflow:auto}
 <script>
 {
   // Lektionen: coord = Felder finden, stars = Sterne einsammeln/Figuren schlagen, check/mate/esc = Aufgaben mit echter Stellung
-  const L=[
+  const L1=[
     {n:'Das Brett',i:'Das Brett hat 64 Felder. Die Spalten heißen a bis h, die Reihen 1 bis 8. Jedes Feld hat so einen Namen, zum Beispiel e4. Weiß beginnt immer unten.',k:'coord'},
     {n:'Turm',i:'Der Turm zieht gerade: waagerecht oder senkrecht, so weit er will. Über andere Figuren springen darf er nicht.',k:'stars',t:[
       {p:{a1:'R'},s:['a6','f6','f2'],par:3},{p:{d4:'R',d6:'P',f4:'P'},s:['d5','h5','h8'],par:3}]},
@@ -79,7 +80,35 @@ body{overflow:auto}
   const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
   const FILES='abcdefgh',sqXY=s=>[FILES.indexOf(s[0]),8-+s[1]],xySq=(x,y)=>FILES[x]+(8-y);
   const svg=document.getElementById('svg'),$=id=>document.getElementById(id);
-  let prog=Spiel.load('schach-lernen')||{},cur=0,task=0,S=null;
+  // Aufbaukurs für fortgeschrittene Anfänger: Eröffnungen nachspielen (seq), Rochade und Taktik (find), Abwehr (defend), Endspiel (mate)
+  const L2=[
+    {n:'Italienisch',i:'Drei Regeln für die Eröffnung: Besetze die Mitte mit Bauern, entwickle Springer und Läufer, bring den König mit der Rochade in Sicherheit. Die Italienische Partie zeigt alle drei.',k:'seq',t:[
+      {m:'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4',c:['Der Königsbauer besetzt die Mitte und öffnet Wege für Dame und Läufer.','Der Springer entwickelt sich und greift den Bauern e5 an.','Der Läufer zielt auf f7, den schwächsten Punkt von Schwarz.','c3 bereitet d4 vor: Weiß will die ganze Mitte.','Mit d4 schlägt Weiß in der Mitte zu.']}]},
+    {n:'Spanisch',i:'Die Spanische Partie gehört zu den ältesten Eröffnungen. Der Läufer setzt den Springer c6 unter Druck, der e5 verteidigt.',k:'seq',t:[
+      {m:'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O',c:['Mitte besetzen.','Springer raus, Angriff auf e5.','Der Läufer greift den Verteidiger von e5 an.','Der Läufer weicht aus und hält die Fesselung-Drohung aufrecht.','Kurze Rochade: Der König ist in Sicherheit, der Turm kommt ins Spiel.']}]},
+    {n:'Damengambit',i:'Gambit heißt: Man bietet einen Bauern an, um dafür etwas anderes zu bekommen. Beim Damengambit lockt Weiß den Bauern d5 aus der Mitte.',k:'seq',t:[
+      {m:'d4 d5 c4 e6 Nc3 Nf6 Bg5',c:['Der Damenbauer besetzt die Mitte.','Das Gambit: Weiß bietet c4 an, um d5 wegzulocken.','Der Springer drückt zusätzlich auf d5.','Der Läufer fesselt den Springer f6, der d5 schützt.']}]},
+    {n:'Sizilianisch',i:'Mit 1…c5 kämpft Schwarz von der Seite um die Mitte. Weiß antwortet meist mit Springer und d4 und öffnet das Spiel.',k:'seq',t:[
+      {m:'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3',c:['Mitte besetzen.','Springer raus, d4 vorbereiten.','Weiß öffnet die Mitte.','Zurückschlagen mit dem Springer, er steht jetzt zentral.','Der Springer deckt e4 gegen den Angriff von Nf6.']}]},
+    {n:'Rochade',i:'Bei der Rochade zieht der König zwei Felder zum Turm, der Turm springt über ihn. Erlaubt ist sie nur, wenn König und Turm noch nicht gezogen haben, nichts dazwischen steht und der König nicht durch ein angegriffenes Feld zieht oder im Schach steht. Tippe den König an und dann sein Zielfeld.',k:'find',t:[
+      {f:'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1',sol:['O-O'],h:'Mach die kurze Rochade (König nach g1).'},
+      {f:'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1',sol:['O-O-O'],h:'Mach die lange Rochade (König nach c1).'}]},
+    {n:'Schäfermatt abwehren',i:'Das Schäfermatt ist die bekannteste Anfängerfalle: Dame und Läufer greifen gemeinsam den Bauern neben dem König an. Hier droht Schwarz Matt auf f2.',k:'defend',t:[
+      {f:'rnb1k1nr/pppp1ppp/8/2b1p3/4P2q/2N5/PPPPNPPP/R1BQKB1R w KQkq - 4 4',h:'Schwarz droht Dxf2 oder Lxf2 matt. Finde einen Zug, der das Matt verhindert.'}]},
+    {n:'Gabel',i:'Eine Gabel greift zwei Figuren gleichzeitig an. Der Gegner kann nur eine retten. Springer und Bauern sind dafür besonders gut.',k:'find',t:[
+      {f:'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1',sol:['Nc7+'],h:'Finde die Springergabel gegen König und Turm.'},
+      {f:'7k/8/2n1b3/8/3P4/8/8/4K3 w - - 0 1',sol:['d5'],h:'Ein Bauer greift zwei Figuren an. Welcher Zug?'}]},
+    {n:'Fesselung',i:'Bei einer Fesselung steht eine Figur vor einer wertvolleren. Zieht sie weg, geht die wertvollere verloren. Vor dem König darf sie gar nicht wegziehen.',k:'find',t:[
+      {f:'4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1',sol:['Bb5'],h:'Fessle den Springer an den König.'},
+      {f:'4k3/4n3/8/8/8/8/8/K2R4 w - - 0 1',sol:['Re1'],h:'Fessle den Springer mit dem Turm.'}]},
+    {n:'Spieß',i:'Der Spieß ist die umgekehrte Fesselung: Du greifst die wertvollere Figur an, sie muss weg, und dahinter schlägst du die andere.',k:'find',t:[
+      {f:'4q3/8/8/4k3/8/8/8/K6R w - - 0 1',sol:['Re1+'],h:'Spieße König und Dame auf.'}]},
+    {n:'Endspiel-Matt',i:'Mit Dame oder zwei Türmen gegen den nackten König setzt man matt, indem man ihn an den Rand drängt. Beide Aufgaben sind der letzte Schritt.',k:'mate',t:['6k1/R7/8/8/8/8/8/1R4K1 w - - 0 1','k7/8/1K6/8/8/8/7Q/8 w - - 0 1']}
+  ];
+  const TRACKS=[{n:'Grundkurs',L:null},{n:'Aufbaukurs',L:L2}];
+  TRACKS[0].L=L1;
+  let prog=Spiel.load('schach-lernen')||{},cur=0,task=0,S=null,tr=0;
+  const lessons=()=>TRACKS[tr].L,pk=(i,k)=>(tr?'A':'')+i+'.'+k;
 
   // Zuggenerator für die Stern-Lektionen (nur weiße Figuren ziehen, Schwarz steht still)
   function targets(pos,sq){
@@ -95,17 +124,19 @@ body{overflow:auto}
     return out;
   }
   function start(){
-    const l=L[cur];S={done:false,moves:0,sel:null,fb:'',fbOk:false,last:[]};
+    const L=lessons(),l=L[cur];S={done:false,moves:0,sel:null,fb:'',fbOk:false,last:[],err:0,step:0};
     if(l.k==='coord'){S.goal=xySq(Math.random()*8|0,Math.random()*8|0);S.left=6;S.miss=0;}
     else if(l.k==='stars'){const t=l.t[task];S.pos={...t.p};S.stars=[...t.s];}
-    else{const t=l.t[task],f=typeof t==='string'?t:t.f;S.g=new Chess(f);}
+    else{const t=l.t[task],f=typeof t==='string'?t:t.f;S.g=f?new Chess(f):new Chess();if(l.k==='seq'){S.seq=t.m.split(' ');S.fb='';}}
     draw();
   }
+  // Zug in deutscher Schreibweise mit Erklärung des Zielfelds
+  const nice=m=>{if(/^O-O-O/.test(m))return 'lange Rochade';if(/^O-O/.test(m))return 'kurze Rochade';const P={N:'Springer',B:'Läufer',Q:'Dame',R:'Turm',K:'König'};const to=(m.match(/[a-h][1-8]/g)||[]).pop();const p=P[m[0]]||'Bauer';return `${p} nach ${to}${m.includes('x')?' (schlägt)':''}`;};
   const isWhite=p=>p&&p===p.toUpperCase();
   const blacksLeft=pos=>Object.values(pos).some(p=>p===p.toLowerCase());
-  function finish(stars){S.done=true;const key=cur+'.'+task;prog[key]=Math.max(prog[key]||0,stars);Spiel.save('schach-lernen',prog);}
+  function finish(stars){S.done=true;const key=pk(cur,task);prog[key]=Math.max(prog[key]||0,stars);Spiel.save('schach-lernen',prog);}
   function tap(sq){
-    const l=L[cur];if(S.done)return;
+    const L=lessons(),l=L[cur];if(S.done)return;
     if(l.k==='coord'){
       if(sq===S.goal){S.left--;S.fb=`Richtig, das ist ${sq}.`;S.fbOk=true;if(S.left<=0){finish(S.miss===0?3:S.miss<3?2:1);S.fb=S.miss?`Geschafft, mit ${S.miss} Fehlversuchen.`:'Perfekt, alle Felder auf Anhieb gefunden!';}
         else S.goal=xySq(Math.random()*8|0,Math.random()*8|0);}
@@ -124,22 +155,30 @@ body{overflow:auto}
       return draw();
     }
     // Aufgaben mit echter Stellung
+    if(S.busy)return;
     const g=S.g,pc=g.get(sq);
     if(pc&&pc.color===g.turn()){S.sel=S.sel===sq?null:sq;return draw();}
     if(!S.sel)return;
     const mv=g.moves({square:S.sel,verbose:true}).find(m=>m.to===sq);if(!mv)return;
     const from=S.sel;g.move({from,to:sq,promotion:'q'});S.moves++;S.last=[from,sq];S.sel=null;
     let ok=false,why='';
-    if(l.k==='check'){ok=g.in_check();why='Der schwarze König steht noch nicht im Schach.';}
+    if(l.k==='seq'){const want=S.seq[S.step];
+      if(mv.san!==want){g.undo();S.last=[];S.err++;S.fb=`Erlaubt, aber in dieser Eröffnung kommt jetzt: ${nice(want)}.`;S.fbOk=false;return draw();}
+      S.fb=l.t[task].c[S.step/2]||'';S.fbOk=true;S.step++;
+      if(S.step>=S.seq.length){finish(S.err===0?3:S.err<3?2:1);S.fb+=' Eröffnung geschafft!';return draw();}
+      S.busy=true;draw();setTimeout(()=>{const r=g.move(S.seq[S.step]);S.last=[r.from,r.to];S.step++;S.busy=false;if(S.step>=S.seq.length){finish(S.err===0?3:S.err<3?2:1);S.fb+=' Eröffnung geschafft!';}draw();},650);return;}
+    if(l.k==='find'){ok=l.t[task].sol.includes(mv.san);why='Das ist ein erlaubter Zug, aber nicht die Lösung.';}
+    else if(l.k==='defend'){ok=!g.moves().some(r=>{g.move(r);const m=g.in_checkmate();g.undo();return m});why='Danach kann Schwarz immer noch matt setzen.';}
+    else     if(l.k==='check'){ok=g.in_check();why='Der schwarze König steht noch nicht im Schach.';}
     else if(l.k==='mate'){ok=g.in_checkmate();why=g.in_check()?'Das ist Schach, aber der König kann noch entkommen.':'Das ist noch kein Schach.';}
     else{const w=l.t[task].w;ok=w==='cap'?!!mv.captured:w==='block'?mv.piece!=='k':mv.piece==='k'&&!mv.captured;why=w==='cap'?'Das rettet den König, aber schlage diesmal den Angreifer.':w==='block'?'Das rettet den König, aber stelle diesmal eine Figur dazwischen.':'Das rettet den König, aber zieh diesmal mit dem König weg.';}
-    if(ok){finish(S.moves===1?3:S.moves===2?2:1);S.fb=l.k==='mate'?'Schachmatt! Richtig gelöst.':l.k==='check'?'Schach! Richtig.':'Richtig, der König ist in Sicherheit.';S.fbOk=true;}
+    if(ok){finish(S.moves===1?3:S.moves===2?2:1);S.fb=l.k==='mate'?'Schachmatt! Richtig gelöst.':l.k==='check'?'Schach! Richtig.':l.k==='find'?'Richtig gefunden!':l.k==='defend'?'Gut verteidigt, das Matt ist abgewehrt.':'Richtig, der König ist in Sicherheit.';S.fbOk=true;}
     else{S.fb=why+' Versuch es nochmal.';S.fbOk=false;g.undo();S.last=[];}
     draw();
   }
   function pieceAt(sq){if(S.pos)return S.pos[sq]||null;const p=S.g&&S.g.get(sq);return p?(p.color==='w'?p.type.toUpperCase():p.type):null;}
   function draw(){
-    const l=L[cur];let g='';
+    const L=lessons(),l=L[cur];let g='';
     const tg=S.sel?(S.pos?targets(S.pos,S.sel):S.g.moves({square:S.sel,verbose:true}).map(m=>m.to)):[];
     for(let y=0;y<8;y++)for(let x=0;x<8;x++){
       const sq=xySq(x,y),dark=(x+y)%2,X=x*10,Y=y*10+2;
@@ -154,24 +193,28 @@ body{overflow:auto}
     }
     for(let i=0;i<8;i++){g+=`<text x="${i*10+5}" y="${84}" text-anchor="middle" font-size="2.6" fill="#a9c7b5" font-family="Rubik">${FILES[i]}</text><text x="-2" y="${i*10+8}" text-anchor="middle" font-size="2.6" fill="#a9c7b5" font-family="Rubik">${8-i}</text>`;}
     svg.innerHTML=g;
-    $('lessons').innerHTML=L.map((x,i)=>{const n=x.k==='coord'?1:x.t.length,got=[...Array(n).keys()].reduce((a,k)=>a+(prog[i+'.'+k]||0),0);return `<button data-l="${i}" class="${i===cur?'on':''}">${i+1}. ${x.n}${got?`<i>${'★'.repeat(Math.round(got/n))}</i>`:''}</button>`}).join('');
+    $('tracks').innerHTML=TRACKS.map((x,i)=>`<button data-tr="${i}" class="${i===tr?'on':''}">${x.n}</button>`).join('');
+    $('lessons').innerHTML=L.map((x,i)=>{const n=x.k==='coord'?1:x.t.length,got=[...Array(n).keys()].reduce((a,k)=>a+(prog[pk(i,k)]||0),0);return `<button data-l="${i}" class="${i===cur?'on':''}">${i+1}. ${x.n}${got?`<i>${'★'.repeat(Math.round(got/n))}</i>`:''}</button>`}).join('');
     const n=l.k==='coord'?1:l.t.length;
     $('count').textContent=`Lektion ${cur+1} von ${L.length}${n>1?` · Aufgabe ${task+1} von ${n}`:''}`;
     $('title').textContent=l.n;$('intro').textContent=l.i;
     const t=l.t&&l.t[task];
     $('task').textContent=l.k==='coord'?`Tippe auf das Feld ${S.goal}. Noch ${S.left} ${S.left===1?'Feld':'Felder'}.`
       :l.k==='stars'?(t.hint||(t.s.length?'Sammle alle Sterne mit möglichst wenigen Zügen.':'Schlage alle schwarzen Figuren mit möglichst wenigen Zügen.'))+` (Bestwert: ${t.par} Züge)`
+      :l.k==='seq'?(S.done?'Fertig. Spiel die Eröffnung gern noch einmal.':`Du spielst Weiß. Nächster Zug: ${S.step+1>S.seq.length?'':nice(S.seq[S.step])}`)
+      :l.k==='find'||l.k==='defend'?t.h
       :l.k==='check'?'Weiß ist am Zug. Gib dem schwarzen König Schach.':l.k==='mate'?'Weiß ist am Zug. Setze Schwarz in einem Zug schachmatt.':t.h;
     if(l.k==='coord'&&S.done)$('task').textContent='Alle Felder gefunden.';
     $('fb').textContent=S.fb;$('fb').className='fb'+(S.fb?(S.fbOk?' ok':' no'):'');
-    const st=prog[cur+'.'+task]||0;$('stars').innerHTML=S.done?'★'.repeat(st)+'<s>'+'★'.repeat(3-st)+'</s>':'';
+    const st=prog[pk(cur,task)]||0;$('stars').innerHTML=S.done?'★'.repeat(st)+'<s>'+'★'.repeat(3-st)+'</s>':'';
     const last=cur===L.length-1&&task===n-1;
-    $('next').textContent=last?'Fertig! Jetzt spielen':'Weiter';
+    $('next').textContent=last?(tr===0?'Weiter zum Aufbaukurs':'Fertig! Jetzt spielen'):'Weiter';
   }
   svg.addEventListener('click',e=>{const t=e.target.closest('[data-s]');if(t)tap(t.dataset.s);});
   $('lessons').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){cur=+b.dataset.l;task=0;start();b.scrollIntoView({inline:'nearest',block:'nearest'});}});
   $('retry').onclick=start;
-  $('next').onclick=()=>{const n=L[cur].k==='coord'?1:L[cur].t.length;if(task<n-1)task++;else if(cur<L.length-1){cur++;task=0;}else{location.href='schach.html';return;}start();};
+  $('tracks').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(b){tr=+b.dataset.tr;cur=0;task=0;start();}});
+  $('next').onclick=()=>{const L=lessons(),n=L[cur].k==='coord'?1:L[cur].t.length;if(task<n-1)task++;else if(cur<L.length-1){cur++;task=0;}else if(tr===0){tr=1;cur=0;task=0;}else{location.href='schach.html';return;}start();};
   start();
 }
 </script>
