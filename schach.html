@@ -29,6 +29,8 @@ button{font-family:'Cinzel',Georgia,serif;cursor:pointer}
 .mv b{color:var(--gold);font-weight:500;margin-right:4px}
 .mv.last{border-color:var(--gold);color:#fff}
 #toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);font-family:'Cinzel Decorative',Georgia,serif;font-size:clamp(34px,8vw,72px);color:var(--gold2);text-shadow:0 0 30px #e2b75aaa,0 0 4px #000,0 4px 18px #000;opacity:0;pointer-events:none;z-index:8;transition:opacity .35s,transform .5s cubic-bezier(.2,1.6,.4,1);white-space:nowrap}
+#hint{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(92vw,520px);padding:12px 16px;border-radius:14px;background:#0d1a14ee;border:1px solid #e2b75a88;color:#fff;font:500 16px/1.35 Rubik,system-ui,sans-serif;text-align:center;opacity:0;pointer-events:none;z-index:9;transition:opacity .3s}
+#hint.on{opacity:1}
 #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #toast.red{color:#ffb4a0;text-shadow:0 0 30px #ff3b1faa,0 4px 18px #000}
 .lb{position:fixed;left:0;right:0;height:0;background:#000;z-index:6;transition:height .6s cubic-bezier(.6,0,.2,1);pointer-events:none}
@@ -99,6 +101,7 @@ input.codein{width:100%;padding:12px;border-radius:12px;border:1px solid var(--l
 <div id="caption"></div>
 <div id="skip">TIPPEN = SCHNELLER</div>
 <div id="toast"></div>
+<div id="hint" role="status" aria-live="polite"></div>
 
 <!-- Hauptmenü -->
 <div class="modal" id="mMenu"><div class="card">
@@ -1460,7 +1463,31 @@ function onTapSquare(sq) {
     }
   }
   const P = pieces[sq];
-  if (P && P.color === t && P !== selected) select(sq); else clearSelection();
+  if (P && P.color === t && P !== selected) { select(sq); if (!legalTargets.length) hint(stuckReason(sq, t, P.type)); }
+  else clearSelection();
+}
+/* Warum kann diese Figur nicht ziehen? */
+function stuckReason(sq, t, type) {
+  const name = NAMES[type] || 'Figur';
+  const der = type === 'q' ? 'Die' : 'Der';
+  if (game.in_check()) return 'Dein König steht im Schach. Zuerst muss das Schach abgewehrt werden, ' + der.toLowerCase() + ' ' + name + ' kann dabei nicht helfen.';
+  if (type !== 'k') {
+    const t2 = new Chess(game.fen()); const pc = t2.remove(sq);
+    if (pc) {
+      // Ist der eigene König ohne diese Figur angreifbar? Dann ist sie gefesselt.
+      const fen = t2.fen().split(' '); fen[1] = t === 'w' ? 'b' : 'w'; fen[3] = '-';
+      const t3 = new Chess(); if (t3.load(fen.join(' '))) {
+        const k = findKing(t); const att = k && t3.moves({ verbose: true }).find(m => m.to === k);
+        if (att) return der + ' ' + name + ' ist gefesselt: ' + (der === 'Die' ? 'Sie' : 'Er') + ' schützt deinen König vor ' + ({ q: 'der Dame', r: 'dem Turm', b: 'dem Läufer' }[att.piece] || 'einem Angriff') + ' auf ' + att.from + '.';
+      }
+    }
+  }
+  return der + ' ' + name + ' ist eingeklemmt und hat gerade kein freies Feld. Zieh zuerst eine andere Figur.';
+}
+let hintTimer = 0;
+function hint(text) {
+  const h = $('#hint'); h.textContent = text; h.classList.add('on');
+  clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('on'), 4500);
 }
 function askPromotion(color) {
   return new Promise(res => {
@@ -1506,10 +1533,14 @@ function pick(x, y) {
   const r = canvas.getBoundingClientRect();
   raycaster.setFromCamera({ x: (x - r.left) / r.width * 2 - 1, y: -(y - r.top) / r.height * 2 + 1 }, camera);
   const objs = tiles.concat(allPieces.map(P => P.group));
-  const hit = raycaster.intersectObjects(objs, true)[0];
-  if (!hit) { clearSelection(); return; }
-  const P = hit.object.userData.piece;
-  const sq = P ? P.sq : hit.object.userData.sq;
+  const hits = raycaster.intersectObjects(objs, true);
+  if (!hits.length) { clearSelection(); return; }
+  // Verdeckte Figuren: Zielfeld oder eigene Figur entlang des Strahls bevorzugen, nicht nur den ersten Treffer.
+  const sqs = hits.map(h => { const P = h.object.userData.piece; return P ? P.sq : h.object.userData.sq; }).filter(Boolean);
+  const t = game.turn();
+  const sq = (selected && sqs.find(s => legalTargets.some(m => m.to === s)))
+    || sqs.find(s => pieces[s] && pieces[s].color === t && pieces[s] !== selected)
+    || sqs[0];
   if (sq) onTapSquare(sq);
 }
 
