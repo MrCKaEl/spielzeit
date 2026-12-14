@@ -51,10 +51,21 @@ a:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 .rules div{background:var(--card);border:1px solid var(--edge);border-radius:16px;padding:16px 18px}
 .rules b{display:block;font-size:17px;margin-bottom:2px}
 .rules p{margin:0;color:var(--muted)}
+.qrbtn{display:inline-flex;align-items:center;gap:8px;margin-top:10px;background:#fff;color:var(--deep);border:0;border-radius:12px;padding:10px 16px;min-height:44px;font:700 16px Rubik,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.qrbtn svg{width:22px;height:22px}
+.qrbtn:focus-visible,.qrclose:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.qrover{position:fixed;inset:0;z-index:50;background:#072a1b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vmin;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
+.qrover[hidden]{display:none}
+.qrover h2{margin:0;font-size:clamp(26px,5vmin,54px);font-weight:800;text-align:center;line-height:1.1}
+.qrbox{background:#fff;border-radius:3vmin;padding:2.5vmin;width:min(66vmin,620px);aspect-ratio:1}
+.qrbox svg{display:block;width:100%;height:100%}
+.qrurl{font-size:clamp(18px,3.4vmin,36px);font-weight:500;color:var(--lime);text-align:center;word-break:break-all}
+.qrclose{position:absolute;top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));background:#0b3b26;color:#fff;border:0;border-radius:12px;min-width:44px;min-height:44px;padding:10px 16px;font:500 17px Rubik,system-ui,sans-serif;cursor:pointer}
 footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-area-inset-bottom,0px));color:var(--muted);font-size:14px}
 @media(max-width:860px){.feature{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.info{padding:10px 12px 12px}.info h2{font-size:17px}.info p{font-size:14px}.meta{display:none}}
 </style>
+<script src="qrcode.js"></script>
 </head>
 <body>
 <header class="band">
@@ -63,13 +74,13 @@ footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-
       <h1>Spielzeit</h1>
       <p>Spiele für die Vertretungsstunde. Allein, zu zweit oder als Gruppe an einem iPad, ohne Anmeldung, ohne Werbung.</p>
     </div>
-    <div class="today"><b>So geht's</b>Spiel antippen. Jedes Spiel hat oben rechts einen Knopf „Regeln“.</div>
+    <div class="today"><b>So geht's</b>Spiel antippen. Jedes Spiel hat oben rechts einen Knopf „Regeln“.<br><button class="qrbtn" id="qrBtn" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h2v2h-2zm2 2h2v2h-2zm2-2h4v2h-2v2h-2zm-4 4h2v4h-2zm4 0h2v2h2v2h-4zm2-2h2v2h-2z"/></svg>QR-Code zeigen</button></div>
   </div>
 </header>
 
 <main class="band">
   <div class="wrap">
-    <nav class="jump" aria-label="Kategorien"><a href="#zwei">Zu zweit</a><a href="#allein">Allein</a><a href="#gruppe">Gruppe und Teams</a></nav>
+    <nav class="jump" aria-label="Kategorien"><a href="#zwei">Zu zweit</a><a href="#online">Online</a><a href="#allein">Allein</a><a href="#gruppe">Gruppe und Teams</a></nav>
     <a class="feature" href="muehle.html">
       <div class="lid" aria-hidden="true"><svg id="muehleLid" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"></svg></div>
       <div class="info">
@@ -89,6 +100,13 @@ footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-
     </div>
   </div>
 </main>
+
+<div class="qrover" id="qrOver" role="dialog" aria-modal="true" aria-labelledby="qrTitle" hidden>
+  <button class="qrclose" id="qrClose" type="button">Schließen</button>
+  <h2 id="qrTitle">Spielzeit öffnen: QR-Code scannen</h2>
+  <div class="qrbox" id="qrBox"></div>
+  <div class="qrurl" id="qrUrl"></div>
+</div>
 
 <footer class="band"><div class="wrap">Spielzeit · ein Angebot für den Vertretungsunterricht · keine Anmeldung, keine Speicherung persönlicher Daten, Spielstände bleiben nur auf dem Gerät</div></footer>
 
@@ -124,6 +142,8 @@ footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-
     lernen:()=>{let s='';for(let y=0;y<5;y++)for(let x=0;x<8;x++)if((x+y)%2)s+=`<rect x="${x*12+2}" y="${y*12+2}" width="12" height="12" fill="#1d9053"/>`;[[3,1],[6,1],[6,4]].forEach(([x,y])=>s+=`<path transform="translate(${x*12+8} ${y*12+8}) scale(.42)" d="M0-10L2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5 -5.9 8.1 -4.7 1.5 -9.5-3.1 -2.9-4z" fill="#ffd43b"/>`);s+=`<rect x="31" y="38" width="10" height="12" rx="2" fill="#fff"/><rect x="30" y="36" width="12" height="4" rx="1" fill="#fff"/><path d="M36 36v-20h36" stroke="#c6f06b" stroke-width="1.4" stroke-dasharray="2 2" fill="none"/>`;return s},
     denk:()=>{let s='';const on=[0,2,5,7,8,10,13,15];for(let i=0;i<16;i++){const x=24+(i%4)*13,y=4+((i/4)|0)*13.5;s+=`<rect x="${x}" y="${y}" width="11" height="11.5" rx="2.5" fill="${on.includes(i)?'#c6f06b':'#fff'}" fill-opacity="${on.includes(i)?1:.15}"/>`}return s},
     abseits:()=>`<rect x="0" y="44" width="100" height="18" fill="#1d9053"/><path d="M0 44h100" stroke="#fff" stroke-width=".8"/><rect x="58" y="30" width="6" height="14" fill="#fff"/><path d="M80 44l4-10 4 10z" fill="#f2552c"/><rect x="86" y="22" width="12" height="22" fill="none" stroke="#fff" stroke-width="1.2"/><circle cx="30" cy="24" r="3" fill="#fff"/><path d="M30 27v8M30 30l-4 3M30 30l4-2M30 35l-3 6M30 35l4 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M18 40q12-26 30-14" stroke="#c6f06b" stroke-width=".8" stroke-dasharray="2 2" fill="none"/><circle cx="44" cy="41" r="2.4" fill="#fff"/>`,
+    muehle:()=>{let s='';[[25,6,50,50],[33,14,34,34],[41,22,18,18]].forEach(([x,y,w,h])=>s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".9"/>`);s+=`<path d="M50 6v16M50 40v16M25 31h16M59 31h16" stroke="#fff" stroke-opacity=".75" stroke-width=".9"/>`;[[25,6],[50,6],[75,31]].forEach(([x,y])=>s+=disc(x,y,'#fff',3.6));[[33,48],[67,14],[41,31]].forEach(([x,y])=>s+=disc(x,y,'#c6f06b',3.6));return s},
+    schiffe:()=>{let s='';for(let y=0;y<5;y++)for(let x=0;x<8;x++)s+=`<rect x="${x*12+3}" y="${y*12+2}" width="11" height="11" rx="1.5" fill="#1d9053" fill-opacity=".55"/>`;s+=`<rect x="15" y="14" width="35" height="11" rx="5.5" fill="#fff"/><rect x="63" y="26" width="11" height="35" rx="5.5" fill="#fff"/>`;[[32,20],[68,44]].forEach(([x,y])=>s+=`<path d="M${x-3} ${y-3}l6 6M${x+3} ${y-3}l-6 6" stroke="#ff7a59" stroke-width="1.8" stroke-linecap="round"/>`);[[20,44],[44,50],[86,8]].forEach(([x,y])=>s+=disc(x,y,'#c6f06b',2));return s},
     schach:()=>{let s='';for(let y=0;y<5;y++)for(let x=0;x<8;x++)if((x+y)%2)s+=`<rect x="${x*12+2}" y="${y*12+2}" width="12" height="12" fill="#1d9053"/>`;s+=`<path d="M44 52h14l-2-6h-10z M47 46l1-12h6l1 12z M46 34h10v-3h-10z M47 31l2-6h4l2 6z" fill="#fff"/>`;return s}
   };
   const SHELVES=[
@@ -133,6 +153,11 @@ footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-
       {h:'kaestchen.html',d:'kaestchen',n:'Punkte und Kästchen',p:'Striche ziehen, Kästchen einsacken.',m:['2 Spieler','ca. 10 Min.']},
       {h:'reaktion.html',d:'reaktion',n:'Reaktionsduell',p:'Wer tippt zuerst, wenn es grün wird?',m:['2 Spieler','ca. 3 Min.']},
       {h:'schach.html',d:'schach',n:'Zauberschach',p:'Schach in 3D, zu zweit oder gegen die KI. Von einem Kollegen gebaut.',m:['1 bis 2 Spieler','ab Klasse 5']}]},
+    {id:'online',t:'Online an zwei iPads',s:'Jeder spielt auf seinem eigenen iPad. Ein Gerät eröffnet, das andere scannt den QR-Code.',g:[
+      {h:'vier-online.html',d:'vier',n:'Viererreihe online',p:'Vier in einer Reihe, jeder auf seinem iPad.',m:['2 Spieler','2 iPads']},
+      {h:'muehle-online.html',d:'muehle',n:'Mühle online',p:'Der Klassiker über zwei Geräte.',m:['2 Spieler','2 iPads']},
+      {h:'dame-online.html',d:'dame',n:'Dame online',p:'Dame über zwei Geräte, jeder sieht das Brett von seiner Seite.',m:['2 Spieler','2 iPads']},
+      {h:'schiffe.html',d:'schiffe',n:'Schiffe versenken',p:'Flotte aufstellen und versenken: gegen den Computer oder gegen ein zweites iPad.',m:['1 bis 2 Spieler','1 oder 2 iPads']}]},
     {id:'allein',t:'Allein knobeln',s:'Für alle, die gerade lieber still für sich spielen.',g:[
       {h:'denksport.html',d:'denk',n:'Denksport',p:'Sieben Rätselarten mit unendlich vielen Leveln: Logik, Rechnen, Planen.',m:['1 Spieler','7 Rätsel']},
       {h:'abseits.html',d:'abseits',n:'Abseitsfalle',p:'Jump’n’Run mit fiesen Fallen. Allein gegen die eigene Bestzeit oder im Duell zu zweit.',m:['1 bis 2 Spieler','3 Level']},
@@ -148,6 +173,22 @@ footer{border-top:1px solid var(--edge);padding-block:20px calc(20px + env(safe-
   document.getElementById('shelves').innerHTML=SHELVES.map(sh=>`<h3 id="${sh.id}">${sh.t}</h3><p class="sub">${sh.s}</p><div class="row">${sh.g.map(x=>{
     const inner=`<div class="lid" aria-hidden="true"><svg viewBox="0 0 100 62" preserveAspectRatio="xMidYMid meet">${L[x.d]()}</svg></div><div class="info"><h2>${x.n}</h2><p>${x.p}</p><div class="meta">${x.m.map(t=>`<span class="tag">${t}</span>`).join('')}</div></div>`;
     return x.h?`<a class="box" href="${x.h}">${inner}</a>`:`<div class="box soon" aria-disabled="true">${inner}</div>`;}).join('')}</div>`).join('');
+}
+
+{
+  // QR-Code zur Startseite, lokal erzeugt mit qrcode.js (nichts wird extern geladen)
+  const URL_SPIELZEIT='https://mrckael.github.io/spielzeit/';
+  const over=document.getElementById('qrOver'),btn=document.getElementById('qrBtn'),close=document.getElementById('qrClose');
+  let made=false;
+  const open=()=>{
+    if(!made){const q=qrcode(0,'M');q.addData(URL_SPIELZEIT);q.make();document.getElementById('qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});document.getElementById('qrUrl').textContent=URL_SPIELZEIT.replace(/^https:\/\//,'').replace(/\/$/,'');made=true;}
+    over.hidden=false;close.focus();
+  };
+  const shut=()=>{over.hidden=true;btn.focus();};
+  btn.addEventListener('click',open);
+  close.addEventListener('click',shut);
+  over.addEventListener('click',e=>{if(e.target===over)shut();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!over.hidden)shut();});
 }
 </script>
 </body>
