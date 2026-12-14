@@ -51,6 +51,7 @@ h1{font-family:'Cinzel Decorative',Georgia,serif;font-size:clamp(30px,9vw,42px);
 h3{font-family:'Cinzel',Georgia,serif;font-size:13px;letter-spacing:.18em;color:var(--gold);margin:16px 0 8px;text-transform:uppercase}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .opt{flex:1;min-width:0;padding:11px 8px;border-radius:12px;border:1px solid #ffffff1c;background:#ffffff08;color:#e8dcc4;font-size:13px;letter-spacing:.04em;transition:.2s}
+#lvlRow .opt{flex:1 1 calc(33% - 8px);min-height:44px}
 .opt.sel{border-color:var(--gold);background:#e2b75a22;color:#fff;box-shadow:0 0 18px #e2b75a33}
 .opt small{display:block;font-family:'EB Garamond';font-size:12px;opacity:.7;letter-spacing:0;margin-top:2px;text-transform:none}
 .big{width:100%;margin-top:18px;padding:14px;border-radius:14px;border:1px solid var(--gold);background:linear-gradient(#e2b75a,#a8782a);color:#1a1206;font-size:17px;font-weight:700;letter-spacing:.12em;box-shadow:0 6px 30px #e2b75a44}
@@ -115,6 +116,8 @@ input.codein{width:100%;padding:12px;border-radius:12px;border:1px solid var(--l
   <div id="aiOpts">
     <h3>Stärke der KI</h3>
     <div class="row" id="lvlRow">
+      <button class="opt" data-lvl="3">Novize<small>zum Einstieg</small></button>
+      <button class="opt" data-lvl="4">Zauberschüler<small>für Anfänger</small></button>
       <button class="opt" data-lvl="0">Lehrling<small>≈ Elo 1400</small></button>
       <button class="opt" data-lvl="1">Magier<small>≈ Elo 1600</small></button>
       <button class="opt" data-lvl="2">Erzmagier<small>≈ Elo 1800</small></button>
@@ -426,7 +429,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('zs_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('zs_' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const settings = { cine: store.get('cine', true), sound: store.get('sound', false), mode: store.get('mode', 'ai'), lvl: store.get('lvl', 0), col: store.get('col', 'w') };
+const settings = { cine: store.get('cine', true), sound: store.get('sound', false), mode: store.get('mode', 'ai'), lvl: store.get('lvl', 4), col: store.get('col', 'w') };
 
 /* ---------------- Audio (synthetisch) ---------------- */
 const sfx = (() => {
@@ -1403,7 +1406,34 @@ let worker = null, engineFn = null;
 })();
 // Kalibriert gegen Stockfish 16 (UCI_Elo): ~1400 / ~1600 / ~1800. Knotenlimit statt Zeitlimit = gleiche Stärke auf jedem Gerät.
 const LEVELS = [{ depth: 30, nodes: 12000, noise: 30, ms: 8000 }, { depth: 30, nodes: 35000, noise: 0, ms: 8000 }, { depth: 30, nodes: 270000, noise: 0, ms: 8000 }];
+// Leichte Stufen für Einsteiger: kein Vorausdenken, nur ein Halbzug mit Zufall. Lässt Figuren hängen.
+// weak 1 (Novize): oft Zufallszug, sieht nur eigene Schlagzüge, verpasst auch Matt in 1.
+// weak 2 (Zauberschüler): seltener Zufall, meidet meist das Einstellen der gezogenen Figur, nimmt Matt in 1.
+LEVELS[3] = { weak: 1, randomP: .35, noise: 250, mateP: .5, safety: 0 };
+LEVELS[4] = { weak: 2, randomP: .12, noise: 110, mateP: 1, safety: .7 };
+const PVAL = { p: 100, n: 300, b: 320, r: 500, q: 900, k: 0 };
+function weakMove(fen, o) {
+  const g = new Chess(fen), legal = g.moves({ verbose: true });
+  if (!legal.length) return null;
+  if (Math.random() < o.randomP) return legal[Math.random() * legal.length | 0];
+  let best = null, bestSc = -1e9;
+  for (const m of legal) {
+    let sc = (m.captured ? PVAL[m.captured] : 0) + (m.promotion ? PVAL[m.promotion] - 100 : 0);
+    g.move(m);
+    if (g.in_checkmate()) sc += Math.random() < o.mateP ? 100000 : 0;
+    else if (g.in_draw()) sc -= 300;
+    else if (o.safety) {
+      const hit = g.moves({ verbose: true }).some(r => r.to === m.to);
+      if (hit && Math.random() < o.safety) sc -= PVAL[m.promotion || m.piece];
+    }
+    g.undo();
+    sc += (Math.random() * 2 - 1) * o.noise;
+    if (sc > bestSc) { bestSc = sc; best = m; }
+  }
+  return best;
+}
 function askEngine(fen, opts) {
+  if (opts.weak) return new Promise(res => setTimeout(() => res(weakMove(fen, opts)), 30));
   return new Promise(res => {
     let done = false;
     const finish = r => { if (!done) { done = true; res(r); } };
